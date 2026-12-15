@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: MPL-2.0
+= Desktop Commander hardening kit (Windows + WSL)
+:toc: macro
+
+https://github.com/wonderwhy-er/DesktopCommanderMCP[Desktop Commander] gives an AI
+assistant file, search and terminal access to your computer, and in `remote` mode it
+accepts those requests from a hosted relay. That makes it a natural target: anyone who
+can steer the AI session, through a hijacked account, a prompt injection in a web page
+or repository, or a malicious npm release, gets whatever your Windows account can do.
+
+This kit is for people who want to keep using it while limiting the damage.
+
+toc::[]
+
+== The one idea
+
+____
+Whatever can change your working repositories must not also be able to destroy
+the backups, keys and accounts you would use to recover them.
+____
+
+Desktop Commander's own `allowedDirectories` and `blockedCommands` do *not* give you
+that. They restrict its _file tools_ only; the vendor documents them as guard-rails
+against mistakes, not a sandbox. Its _terminal tools_ run as you, so
+`Remove-Item`, `wsl.exe cat ~/.secret` or `git push --force` all work regardless.
+The agent can also change its own config with `set_config_value`.
+
+== What is in the kit
+
+[cols="1,2,4,3",options="header"]
+|===
+| Layer | File | What it does | Stops
+
+| Audit
+| `windows/Test-DesktopCommanderExposure.ps1`
+| Read-only report of how the agent is launched, its config, runtime, and which credentials, browser profiles, backups and WSL secrets its terminal can reach. Prints no secret values.
+| Nothing; tells you where you stand
+
+| Supply chain
+| `windows/Start-DesktopCommander.ps1`
+| Replaces `npx …@latest remote`. Installs one pinned version after checking the registry integrity hash, with install scripts disabled, freezes the dependency tree in a lockfile (`windows/locks/<version>/`) and re-checks the pin on every start, refuses elevated shells, logs all output to a file and pauses on exit. `-PrintLocalConfig` prints an MCP client entry for a local-only agent (see <<two-agents>>).
+| A malicious or broken new release running automatically; install-time scripts; crash output vanishing with the window
+
+| Isolation
+| `windows/New-DcSandbox.ps1` + `sandbox/*.sh`
+| Creates a separate WSL distro with an unprivileged agent user, no `sudo`, *Windows interop off and Windows drives unmounted*, and the official Node.js LTS build pinned by SHA-256, then runs an acceptance test as that user. Re-running it re-applies the setup.
+| The agent's terminal reaching Windows files, Google Drive or other synced folders, your everyday distro, browser profiles and backup keys
+
+| Acceptance test
+| `sandbox/verify-sandbox.sh`
+| Run as the agent user; fails if it finds sudo, drive mounts, Windows programs on `PATH`, interop not disabled in `wsl.conf`, or if it *can actually run a Windows program* (a copy of your own `whoami.exe` placed there by setup). Run in an ordinary distro, it fails; that is the negative test.
+| Pairing an agent into a sandbox that is not really sealed
+|===
+
+Two WSL details the acceptance test accounts for: the `WSLInterop` binfmt handler lives in
+the kernel that all distros share, so it shows as enabled whenever _any_ distro has interop on;
+and WSL creates `/run/WSL/*_interop` even with interop disabled. Neither proves interop works,
+so the test tries to run a Windows program instead.
+
+== Using it
+
+. *Audit* (safe any time):
++
+[source,powershell]
+----
+.\windows\Test-DesktopCommanderExposure.ps1 -BackupPath 'G:\My Drive\backups' -WslSecretPath 'Debian:/home/me/.config/backup/passphrase'
+----
+
+. *Pin the Windows agent now*, even before sandboxing. Stop the current agent window, then:
++
+[source,powershell]
+----
+.\windows\Start-DesktopCommander.ps1 -InstallOnly   # first time: check, install, freeze lockfile
+.\windows\Start-DesktopCommander.ps1                # every time after
+----
++
+Use an even-numbered LTS Node (Desktop Commander 0.3.3 needs 22.12 or newer). To upgrade, read the
+release notes, get the new hash with `npm view @wonderwhy-er/desktop-commander@<version> dist.integrity`,
+and pass `-Version` and `-Integrity`. The first start of a fresh install asks you to pair it with your
+account in the browser; compare the codes.
+
+. *Build the sandbox*:
++
+[source,powershell]
+----
+.\windows\New-DcSandbox.ps1
+----
++
+It must end with `RESULT: all boundary checks passed`. Undo with `wsl --unregister dc-sandbox`.
+
+. *Switch over*:
+** Inside the sandbox, clone only the repositories the agent should work on into `~/work`,
+   using a *fine-grained GitHub token scoped to those repositories* (contents and pull requests;
+   no administration, no workflow edits, no deletion). Protect `main` with required reviews so the
+   agent's pushes become pull requests you approve.
+** Start the agent: `wsl -d dc-sandbox --exec bash /usr/local/lib/dc-sandbox/start-dc.sh`
+   and pair it with your account in the browser, comparing codes.
+** *Retire the Windows-side remote agent* and revoke its pairing in the Desktop Commander
+   device dashboard. The sandbox protects nothing while the old agent is still connected.
+** Re-run the audit; the remote-agent rows should be gone.
+
+[[two-agents]]
+== Optional: a local-only admin agent
+
+Some jobs (fixing a Windows setting, repairing a backup script) need reach the sandbox
+deliberately lacks. Rather than keep a Windows agent connected to the hosted relay for them,
+run a second, *local* agent that only an AI client on the same machine can start:
+
+[source,powershell]
+----
+.\windows\Start-DesktopCommander.ps1 -PrintLocalConfig
+----
+
+It checks the pin, then prints an `mcpServers` entry that runs the pinned install directly
+with `node` (no `remote` argument, so it never connects to the relay). Add it to your local
+AI client's config and enable it only when you need it. The client starts `node` itself:
+standard input and output must not pass through a PowerShell pipeline, which would corrupt
+the JSON-RPC stream. Re-run `-InstallOnly` after any change to re-check the pin, because the
+client does not run this script.
+
+== Backups: make one copy the agent cannot delete
+
+Encryption protects backup contents, not their existence. A synced cloud folder
+(Google Drive, OneDrive, Dropbox) is deleted by anything that can delete the local copy,
+and AI connectors to the same cloud account can usually move files to the bin.
+
+Keep at least one copy outside the agent's authority:
+
+* *Append-only cloud storage*: a bucket with object lock / retention (for example Backblaze B2
+  or S3 Object Lock) written with `restic` or `rclone` using a key that can write but not delete.
+* *Offline media*: an external drive you connect for the backup and then unplug.
+* *Keys and recovery codes* in a password manager or on paper, never in a folder the agent can read.
+* *Backup scripts and their staging folders* outside every folder the agent may write: an agent
+  that can edit a nightly backup job can run code as you the next night.
+* *Test a restore* into an empty folder on a schedule.
+
+After switching to the sandbox, your backup jobs and their passphrase stay in your
+everyday environment, which the sandboxed agent can no longer reach.
+
+== What this does not cover
+
+* Network: the sandbox still reaches the internet and may reach services on Windows
+  `localhost`. Keep local services authenticated.
+* The hosted relay and your Desktop Commander account. Use a strong, unique login with
+  2-factor authentication.
+* Other AI connectors on the same account (browser, Gmail, Google Drive). Each has its own
+  permissions; review them separately.
+* GUI windows: WSLg is shared by all distros, so the agent could open windows on your desktop
+  (it cannot read other windows). Setting `guiApplications=false` in `%USERPROFILE%\.wslconfig`
+  turns WSLg off for every distro. Each distro also sees Windows' GPU drivers read-only at
+  `/usr/lib/wsl/drivers`.
+* WSL itself: all distros share one Linux kernel, so this is a strong practical boundary,
+  not a hypervisor-grade one. For that, run the agent in a full VM.
+
+Desktop Commander also ships a Docker install mode. It gives a similar boundary if you
+already run Docker or Podman; the same rules apply: mount only working folders, never your
+home directory, cloud-sync folders or backup locations, and retire any host-side agent.
+
+== Status
+
+Tested on Windows 11 with WSL 3.0.5, Debian 13 and Desktop Commander 0.3.3 (Node 26.13.1 LTS
+in the sandbox):
+
+* Sandbox creation, re-application and the acceptance test: all checks pass (re-verified 2026-12-15).
+* Negative test: the acceptance test fails, as it should, in an ordinary distro.
+* Interop: a Windows program runs from the ordinary distro but not from the sandbox.
+* Pinned install, on Windows and in the sandbox, including the second-start pin check, under
+  Windows PowerShell 5.1.
+* `-PrintLocalConfig` prints a valid client entry. A client actually starting that local agent
+  has not been tested.
+* The sandboxed server answers an MCP `initialize` request.
+* Scripts: `shellcheck -S warning` clean; PowerShell scripts parse without errors and their
+  comment-based help is recognised.
+
+Pairing a sandboxed agent with the hosted relay depends on your account and is not
+covered by these tests.
+
+== Licence
+
+Mozilla Public License 2.0 (`SPDX-License-Identifier: MPL-2.0` in each file).

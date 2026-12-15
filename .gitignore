@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# Machine-specific findings never go public.
+STATUS-*.md
+*.log
+audit-*.txt
+verify-*.txt
