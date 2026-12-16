@@ -74,7 +74,7 @@ so the test tries to run a Windows program instead.
 .\windows\Start-DesktopCommander.ps1                # every time after
 ----
 +
-Use an even-numbered LTS Node (Desktop Commander 0.3.3 needs 22.12 or newer). To upgrade, read the
+Use an even-numbered LTS Node (Desktop Commander 0.3.6 needs 22.12 or newer). To upgrade, read the
 release notes, get the new hash with `npm view @wonderwhy-er/desktop-commander@<version> dist.integrity`,
 and pass `-Version` and `-Integrity`. The first start of a fresh install asks you to pair it with your
 account in the browser; compare the codes.
