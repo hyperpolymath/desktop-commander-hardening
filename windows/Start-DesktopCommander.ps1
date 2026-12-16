@@ -29,8 +29,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = '0.3.3',
-    [string]$Integrity = 'sha512-htFuEj7ndaQ206P/eQY6mAPx/JEhMoWN5oITlWiwBgXnW8Uw698Mkx0Yydr3O17i6uVMo1pr1mDBusPsThRYBA==',
+    [string]$Version = '0.3.6',
+    [string]$Integrity = 'sha512-Kx4szf2A3PZXLyJ1AUPb56qk6XX5VFZCBWygAWxIUXMW2eN6B6eQNNNHqJNO16Hm3+wyFB5z4Nby2tvBepag8g==',
     [string]$Root = (Join-Path $env:LOCALAPPDATA 'DesktopCommanderPinned'),
     [switch]$InstallOnly,
     [switch]$NoPause,
