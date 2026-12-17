@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MPL-2.0
+# Manifest for the proven umbrella gate (schema proven/manifest/v1).
+# Declared 2026-12-17 honestly: the acceptance test is the real gate today;
+# CI wiring is prepared but not yet landed (workflow-file route), so no
+# category below claims CI enforcement it does not have.
+schema = "proven/manifest/v1"
+
+[categories.smoke.shell]
+command = "bash sandbox/verify-sandbox.sh"
+
+[categories.build.shell]
+na = "no compiled artefact; shell/PowerShell scripts are the product"
+
+[languages.ignore.powershell]
+reason = "PowerShell parse/help checks are manual today; CI lane prepared, not landed"
+
+[taxonomy]
+smoke = "enforced"
+e2e = { planned = "2027-01-31" }
+regression = { planned = "2027-01-31" }
+drift = { planned = "2027-02-28" }
+contract = { planned = "2027-02-28" }
+unit = { na = "script kit; behaviour is boundary behaviour, exercised by acceptance/negative tests" }
+property = { na = "no pure-function surface of consequence" }
+mutation = { na = "negative control is the mutation that matters: acceptance must fail in an ordinary distro" }
+fuzz = { na = "inputs are operator-controlled config, not untrusted parsers" }
+chaos = { na = "single-host kit; failure modes are boundary escapes, covered adversarially" }
+bench = { na = "no performance claim is made" }

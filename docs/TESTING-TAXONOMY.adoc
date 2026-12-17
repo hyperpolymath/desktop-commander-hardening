@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Testing taxonomy declaration
+
+Declared against the estate 18x14 taxonomy honestly, 2026-12-17. This is a
+declaration, not a grade: categories marked planned/owed have no honest gate
+yet, and N/A cells state why.
+
+[cols="1,1,3",options="header"]
+|===
+| Category | State | Evidence / justification
+| smoke | enforced (manual) | `sandbox/verify-sandbox.sh` acceptance test, pass recorded 2026-12-15 on pin 0.3.3; re-run owed on 0.3.6
+| negative control | enforced (manual) | Acceptance test fails in an ordinary distro, as required
+| e2e | planned | Full Windows+WSL run in CI needs a Windows runner route
+| regression | planned | Pin-bump regression = acceptance re-run per pin; process declared, CI owed
+| drift | planned | Lockfile/advisory drift check per bump
+| contract | planned | MCP `initialize` contract check exists manually; automate
+| unit/property/mutation/fuzz/chaos/bench | N/A | See `.proven.toml` justifications; no performance or parser claim is made
+|===
+
+CI: a canonical `CI / gate` lane (shellcheck, PowerShell parse, lockfile
+audit) is prepared; until the workflow file lands via the maintainer route,
+CI enforcement is *owed*, not claimed.

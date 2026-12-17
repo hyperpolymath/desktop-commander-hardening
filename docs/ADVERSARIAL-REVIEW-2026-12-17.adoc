@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Adversarial review — 2026-12-17
+
+Looked directly for bad news before any publication. Read-only; no live
+exploitation, no secret values reproduced.
+
+== Findings
+
+[cols="1,1,3,2",options="header"]
+|===
+| # | Severity | Finding | Disposition
+| A1 | high | Tested-version claim lagged the pin (tested 0.3.3, pin 0.3.6): a reader could believe 0.3.6 acceptance-tested | Fixed in this PR (README states re-run owed)
+| A2 | high | Carried upstream advisories (4 high + 6 moderate, no fix) undisclosed in README | Fixed in this PR (counts disclosed, sandbox named as mitigation)
+| A3 | medium | No SECURITY.md reporting route on a security tool | Fixed in this PR (private reporting wording; enablement to verify in settings)
+| A4 | medium | No LICENSE file despite MPL-2.0 claim | Fixed in this PR (MPL-2.0 code / CC-BY-SA-4.0 prose)
+| A5 | medium | Config guardrails (`allowedDirectories`, blocklist, `set_config_value`) are bypassable upstream — kit must never imply otherwise | Already honest in README; re-checked, no change needed
+| A6 | medium | Known limits (network/localhost, relay account, WSLg, shared kernel) could be misread as covered | Already declared in README "What this does not cover"; SECURITY.md now points at it
+| A7 | low | Acceptance receipt is README prose, not a machine receipt | Recorded: machine receipt owed with CI lane
+| A8 | low | No CI: shellcheck/parse claims unreceipted in CI | Recorded: workflow prepared, maintainer route owed
+|===
+
+== Verdict
+
+Nothing found that breaks the claimed boundary on paper. Publication is
+blocked on: acceptance re-run on pin 0.3.6, CI lane landing, and the owner's
+publish decision — not on any undisclosed hole found here.
+
+== Theatre table
+
+[cols="2,3,2",options="header"]
+|===
+| Item | Why theatre | Disposition
+| Upstream `allowedDirectories`/blocklist/`set_config_value` guardrails | Look like enforcement; terminal bypasses them, agent can rewrite config | Replaced as the claimed boundary by sealed WSL sandbox; README labels guardrails as guardrails
+| Tested-version status lagging pin | Looks acceptance-tested on current pin | Removed: README states tested 0.3.3, re-run owed on 0.3.6
+| Advisory silence | Clean-looking pin carrying 4 high + 6 moderate | Removed: counts disclosed in README
+| MPL-2.0 claim with no LICENSE | Licence theatre | Replaced: LICENSE + LICENSES/ split MPL-2.0/CC-BY-SA-4.0
+| Acceptance receipt in prose only | Claim without pinned machine receipt | Labelled honestly; machine receipt owed with CI lane (decision/maintainer route)
+| No CI but shellcheck-clean claim | Unreceipted quality claim | Labelled owed; canonical `CI / gate` workflow prepared, 403 via connector, patch saved
+|===

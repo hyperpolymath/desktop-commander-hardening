@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Contributing
+
+Code is MPL-2.0; prose is CC-BY-SA-4.0 (see `LICENSE` and `LICENSES/`).
+
+* Security reports: see `SECURITY.md` — privately, never as a public issue.
+* Every claim change must come with its evidence: if the README says the
+  sandbox stops something, `sandbox/verify-sandbox.sh` (or a named manual
+  check) must be able to fail when it does not. Negative controls are
+  required, not optional.
+* Pin bumps: update `windows/locks/<version>/`, state the advisory counts
+  carried by the new tree, and re-run the acceptance test before claiming
+  the new pin is tested.
+* Do not weaken the acceptance test to make it pass. Fix the boundary.
+* Shell scripts must stay `shellcheck -S warning` clean; PowerShell scripts
+  must parse cleanly with recognised comment-based help.

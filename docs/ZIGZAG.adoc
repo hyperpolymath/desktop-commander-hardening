@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Zigzag testing declaration
+
+Per `hyperpolymath/zigzag-testing` and the standards normative pointer:
+aspect-crossing routes with receipts; grades are derived from receipts,
+never self-assigned. This repository is *ungraded*.
+
+== Declared route (candidate)
+
+Aspects: supply-chain (pin/integrity), isolation (interop/drives/sudo),
+acceptance (negative control), disclosure (advisory/status truth).
+Route: bump pin -> integrity check -> sandbox creation -> acceptance pass
+inside -> acceptance *fail* outside (negative control) -> README status and
+advisory counts updated to match. Every step asserts its aspect invariant;
+the outside-fail step is the fault injection.
+
+== Receipt state
+
+* Done: route and aspect inventory declared (this file); negative control
+  exists and was exercised manually (2026-12-15, pin 0.3.3).
+* Owed: machine receipt from a CI run; acceptance re-run on pin 0.3.6;
+  Idris/API correspondence (N/A unless an executor is adopted — state, do
+  not claim); Mathesis atlas grade (derived only from a machine receipt).
+* Grade: ungraded. No grade is claimed.
