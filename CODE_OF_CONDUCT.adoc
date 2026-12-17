@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Code of Conduct
+
+Be direct, be evidence-led, and assume good faith. Critique claims, scripts
+and boundaries — not people. Security reports follow `SECURITY.md`.
+Harassment, discrimination or publishing another person's private information
+will result in removal from project spaces by the maintainer.

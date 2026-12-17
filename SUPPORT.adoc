@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Support
+
+Start with `README.adoc`, especially "What this does not cover" and "Status"
+(which states exactly what was tested, on which versions). For defects, use
+the issue templates. For anything that might break the sandbox boundary, use
+`SECURITY.md` instead — privately.

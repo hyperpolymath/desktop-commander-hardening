@@ -1,0 +1,24 @@
+;; SPDX-License-Identifier: MPL-2.0
+;; Repo deed (draft, proposed 2026-12-17): one-deed-per-repo doctrine.
+;; Status/maturity are proposed values for owner ruling, not asserted grades.
+(repo-deed
+  :schema-version "1.0.0"
+  :canonical-name "desktop-commander-hardening"
+  (identity
+    :owner "hyperpolymath"
+    :visibility "private"
+    :kind "security-hardening-kit"
+    :platform "Windows + WSL")
+  (licence
+    :code "MPL-2.0"
+    :prose "CC-BY-SA-4.0")
+  (status
+    :maturity "proposed: pre-release"
+    :tested-pin "0.3.3"
+    :current-pin "0.3.6"
+    :acceptance-rerun-owed true)
+  (claims
+    :safe-claim "Windows-native route"
+    :credits ["upstream Desktop Commander Docker mode"
+              "AXSC-Studio Docker Shield (macOS/Docker, June 2026)"]
+    :never-claim "first or only hardener"))

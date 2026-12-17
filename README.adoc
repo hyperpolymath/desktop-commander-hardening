@@ -159,7 +159,9 @@ home directory, cloud-sync folders or backup locations, and retire any host-side
 == Status
 
 Tested on Windows 11 with WSL 3.0.5, Debian 13 and Desktop Commander 0.3.3 (Node 26.13.1 LTS
-in the sandbox):
+in the sandbox). The pin has since been bumped to 0.3.6; the acceptance test has
+*not* yet been re-run against 0.3.6, so 0.3.6 is pinned but not yet acceptance-tested
+(re-run owed before any release claim):
 
 * Sandbox creation, re-application and the acceptance test: all checks pass (re-verified 2026-12-15).
 * Negative test: the acceptance test fails, as it should, in an ordinary distro.
@@ -175,6 +177,18 @@ in the sandbox):
 Pairing a sandboxed agent with the hosted relay depends on your account and is not
 covered by these tests.
 
+== Carried upstream advisories
+
+The pinned Desktop Commander 0.3.6 dependency tree carries npm advisories with no
+fix available at pin time: 4 high and 6 moderate (recorded in the pin-bump PR).
+They are not overridden or hidden by this kit; the sandbox boundary is the
+mitigation, and the pin should be re-audited at every bump. Counts only are
+stated here; see `windows/locks/0.3.6/` for the frozen tree.
+
 == Licence
 
-Mozilla Public License 2.0 (`SPDX-License-Identifier: MPL-2.0` in each file).
+Code: Mozilla Public License 2.0 (`LICENSE`, `LICENSES/MPL-2.0.txt`;
+`SPDX-License-Identifier: MPL-2.0` in code files).
+Prose/documentation: Creative Commons Attribution-ShareAlike 4.0
+(`LICENSES/CC-BY-SA-4.0.txt`; `SPDX-License-Identifier: CC-BY-SA-4.0` in prose files).
+
