@@ -24,3 +24,16 @@ exploitation, no secret values reproduced.
 Nothing found that breaks the claimed boundary on paper. Publication is
 blocked on: acceptance re-run on pin 0.3.6, CI lane landing, and the owner's
 publish decision — not on any undisclosed hole found here.
+
+== Theatre table
+
+[cols="2,3,2",options="header"]
+|===
+| Item | Why theatre | Disposition
+| Upstream `allowedDirectories`/blocklist/`set_config_value` guardrails | Look like enforcement; terminal bypasses them, agent can rewrite config | Replaced as the claimed boundary by sealed WSL sandbox; README labels guardrails as guardrails
+| Tested-version status lagging pin | Looks acceptance-tested on current pin | Removed: README states tested 0.3.3, re-run owed on 0.3.6
+| Advisory silence | Clean-looking pin carrying 4 high + 6 moderate | Removed: counts disclosed in README
+| MPL-2.0 claim with no LICENSE | Licence theatre | Replaced: LICENSE + LICENSES/ split MPL-2.0/CC-BY-SA-4.0
+| Acceptance receipt in prose only | Claim without pinned machine receipt | Labelled honestly; machine receipt owed with CI lane (decision/maintainer route)
+| No CI but shellcheck-clean claim | Unreceipted quality claim | Labelled owed; canonical `CI / gate` workflow prepared, 403 via connector, patch saved
+|===
