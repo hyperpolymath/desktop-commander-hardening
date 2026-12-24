@@ -1,0 +1,37 @@
+= A free way in for web AIs, without the paid relay
+
+Status, 24 Dec 2026: the chain works in a Linux test container. *Nothing is installed on The-Titanic, and no web AI has connected yet.*
+
+== Why
+
+The hosted relay allows 10,000 calls a month free, then stops until the 1st, or costs USD 20 a month plus tax. The account had 0% left on 24 Dec.
+Desktop Commander itself is MIT licensed and has no limit when it runs locally. Only the relay is metered, so only the relay needs replacing.
+
+== The parts
+
+....
+web AI -> free tunnel -> sign-in gateway -> boj-server and Desktop Commander, in the WSL sandbox
+AI on the computer ------------------------> the same two, directly
+....
+
+* *Sign-in gateway*: `sigbit/mcp-auth-proxy`, MIT. Web AIs need this kind of sign-in (OAuth), and boj-server has only fixed tokens (its ADR-0013 left the rest for later).
+* *boj-server*: already the one front door to 68 tools, including the ones that let AIs work together. It has no file or terminal cartridge. Needs the fix in its branch `claude/stdout-short-write` to start behind the gateway.
+* *Desktop Commander*: files and terminal, at the version this kit pins.
+
+== Tested
+
+`tests/gateway-e2e.sh URL PASSWORD [desktop]` signs in the way a web AI does. With gateway v2.11.5:
+
+* Desktop Commander 0.3.6: 14 of 14. Writes and reads a file, runs a command as the limited user, cannot read `/etc/shadow`, two AIs at once, a wrong password, a made-up token, a reused code and a strange return address all refused.
+* boj-server 0.5.0 with its fix: 9 of 9.
+
+== Not done
+
+. Desktop Commander's tools inside boj-server, so that every AI needs one address only. Today they are two.
+. The tunnel. It was not tested.
+. Windows and WSL install scripts, with every download pinned and checked.
+. A limit on password guesses. None was seen or tested. Prefer sign-in through GitHub or Google, limited to one account.
+
+== Before it faces the internet
+
+Whoever gets through the sign-in can run commands. Run it only inside this kit's sandbox, never as the everyday Windows user.
