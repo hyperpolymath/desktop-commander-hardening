@@ -49,7 +49,7 @@ case ${1:-} in
   off) if [ -n "${2:-}" ]; then name "$2"; close; else tunnel_off; left=0; for c in "$home"/*/*.conf; do [ -f "$c" ] || continue; n=$(basename "$c" .conf); d=$home/$n; close || left=1; done; [ $left = 0 ] || exit 1; echo "everything is off"; fi ;;
   forget) name "${2:-}"; close; rm -rf -- "${d:?}/data"; newkey; echo "$n: every sign-in is cancelled and there is a new key" ;;
   tunnel) case ${2:-} in
-      token) [ -t 0 ] || die "paste the token on a terminal"; read -rsp "Paste the tunnel token from Cloudflare (it will not show): " k; echo; [[ $k =~ ^[A-Za-z0-9+/=_-]{60,}$ ]] || die "that does not look like a tunnel token"; printf %s "$k" > "$home/tunnel.token"; echo "saved" ;;
+      token) [ -t 0 ] || die "paste the token on a terminal"; read -rsp "Paste the token, or the whole install command, from Cloudflare (it will not show): " k; echo; k=${k##* }; [[ $k =~ ^[A-Za-z0-9+/=_-]{60,}$ ]] || die "that does not look like a tunnel token"; printf %s "$k" > "$home/tunnel.token"; echo "saved" ;;
       on) [ -s "$home/tunnel.token" ] || die "first: doors.sh tunnel token"; tunnel_off; command -v cloudflared >/dev/null || die "cloudflared is not installed"
         setsid cloudflared tunnel --no-autoupdate run --token-file "$home/tunnel.token" > "$home/tunnel.log" 2>&1 < /dev/null &
         echo $! > "$home/tunnel.pid"; sleep 3; kill -0 "$(cat "$home/tunnel.pid")" 2>/dev/null || { tail -n 3 "$home/tunnel.log" >&2; die "the tunnel did not start"; }; echo "the tunnel is on" ;;

@@ -48,9 +48,10 @@ E=$(jq -nc --args '{client_name: "x", redirect_uris: $ARGS.positional, token_end
   $evil $claude https://claude.ai.evil.example/cb https://claude.ai@evil.example/cb | curl -s -X POST http://localhost:18100/.idp/register -H 'content-type: application/json' -d @- | jq -r .client_id)
 t "a stranger can sign up an app" "$([ ${#E} -gt 8 ] && echo yes)" yes
 t "and Claude's own return address goes on to the sign-in page" "$(start "redirect_uri=$claude")" 302
+t "with any harmless extra setting" "$(start "redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&resource=https%3A%2F%2Fx.example%2Fmcp&login_hint=b&prompt=consent")" 302
 for q in "redirect_uri=$evil" "redirect_uri=https%3A%2F%2Fevil.example%2Fcb" "redirect_uri=https://claude.ai.evil.example/cb" "redirect_uri=https://claude.ai@evil.example/cb" "redirect_uri=https://claude.ai%40evil.example/cb" \
   "redirect_uri=https://claude.ai/%5C@evil.example" "redirect_uri=$claude&redirect_uri=$evil" "redirect_uri=$evil&redirect_uri=$claude" "REDIRECT_URI=$claude&redirect_uri=$evil" "redirect%5Furi=$evil&redirect_uri=$claude" \
-  "redirect_uri=$evil;redirect_uri=$claude" "scope=redirect_uri=$claude&redirect_uri=$evil" "request_uri=$claude" "redirect_uri=http://claude.ai/cb" "response_mode=fragment&redirect_uri=$claude" "x=1"; do t "but not: $q" "$(start "$q")" 403; done
+  "redirect_uri=$evil;redirect_uri=$claude" "scope=redirect_uri=$claude&redirect_uri=$evil" "request_uri=$claude" "redirect_uri=http://claude.ai/cb" "redirect_uri=$claude&redirect_uri[]=$evil" "redirect_uri=$claude;x&redirect_uri=$evil" "response_mode=fragment&redirect_uri=$claude" "x=1"; do t "but not: $q" "$(start "$q")" 403; done
 t "nor by sending it as a form" "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:18100/.idp/auth -d "response_type=code&client_id=$E&redirect_uri=$evil&state=abc12345678")" 403
 t "the sign-in page may not be put inside another page" "$(curl -s -D - -o /dev/null http://localhost:18100/.auth/login | grep -ci 'x-frame-options: deny\|frame-ancestors .none')" 2
 
@@ -99,6 +100,8 @@ P=18100 T=$A; call write_file '{"path":"/work/new2.txt","content":"x"}' >/dev/nu
 
 echo "-- a secret file that turns up later"
 echo KEEPOUT > "$W/later.pem"; ln -s later.pem "$W/later.txt"
+t "cannot be read through a link with a harmless name" "$(has KEEPOUT "$(call read_file '{"path":"/work/later.txt"}')")" no
+t "nor found by a search" "$(has KEEPOUT "$(call start_search '{"path":"/work","pattern":"(KEEP)(OUT)","searchType":"content","includeHidden":true}')")" no
 t "is refused straight away" "$(has KEEPOUT "$(call read_file '{"path":"/work/later.pem"}')")" no
 sleep 4; t "and closes the doors to that folder" "$(doors status | grep -c ' off ')$(code 18100 -H "authorization: Bearer $A")" 2000
 t "which say why" "$(doors status | grep -c 'closed itself.*protected file appeared: later.pem')" 2

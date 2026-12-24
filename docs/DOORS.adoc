@@ -139,11 +139,12 @@ To allow writing or commands, edit `~/.doors/claude/claude.conf` (`write=yes`, `
 * *Nothing listens beyond this computer.* Only the tunnel reaches out, and it has its own switch.
 * *A sandbox holds only the named folder.* Links and `..` lead nowhere. Commands have no network.
 * *Secret files are refused.* This covers `.env`, `.ssh`, key files, browser profiles and password stores; `door-inner.sh` has the list. They are covered over when the door opens.
-* *A new secret file closes the door.* If one appears later, or is saved again, the door closes within a few seconds and `doors status` says why. Turn it on again, and the file is covered.
+* *A new secret file closes the door.* The folder is checked again before every request, so a secret file that turns up later is not given out, whatever name or link is used. The door then closes within a few seconds, and `doors status` says why. Turn it on again, and the file is covered.
 
 == What it does not do
 
 * Secret files are known by name. A password inside `notes.txt` is not protected, so choose the folder with care.
+* Other programs running inside `dc-sandbox` can reach the sign-in page behind a door directly. They still need the key. Run nothing else in there.
 * With commands on, an AI could read a brand-new secret file in the seconds before the door closes. Treat everything in that folder as readable by that AI.
 * A command is limited to 512 processes, 1 GiB in one file and 256 MiB of scratch space. Total memory and disk are not limited.
 * If Claude cannot connect although the page in step 5 answers 401, look in Cloudflare under *Security* for a rule that blocks bots or AI crawlers on that address.

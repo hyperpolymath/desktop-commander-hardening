@@ -41,7 +41,7 @@ case $server in
     [ "$real" != "$(realpath -e -- "$HOME")" ] || die "the whole home folder is too wide"
     case $(realpath -e -- "$conf")/ in "$real"/*) die "the folder holds the doors' own keys" ;; esac
     if [ "$write" = yes ]; then args+=(--bind "$real" /work); else args+=(--ro-bind "$real" /work); fi
-    list=$(protected "$real" | base64 -w0)
+    list=$(protected "$real" | LC_ALL=C sort -z | base64 -w0)
     while IFS= read -r -d '' p; do w=/work/${p#* }
       if [ "${p:0:1}" = d ]; then args+=(--tmpfs "$w" --remount-ro "$w"); else args+=(--ro-bind /dev/null "$w"); fi
     done < <(base64 -d <<<"$list")
@@ -75,7 +75,18 @@ tell='if (.result.tools? | type) == "array" then .result.tools |= map(select(.na
     .text |= gsub("(?m)^(?:📄|  ) (?:[^\n]*/)?(?:" + $names + ")(?:/[^\n]*)?:[0-9]+ [-·] [^\n]*"; "(a protected file)"; "i") else . end) else . end'
 # Limits on a runaway program: processes and threads, open files, size of one file. Memory and disk as a whole are not limited.
 limit=(prlimit --nproc=512 --nofile=4096 --fsize=1073741824 --core=0 --)
+# Before each call the folder is looked at again. If it now holds a protected file that is not covered, nothing more goes
+# in, whatever name or link the call uses. The watch in door-outer.sh then closes the door.
+look() { protected "$real" | LC_ALL=C sort -z | base64 -w0; }
+gate() { local line now
+  while IFS= read -r line; do
+    if [ "$server" = files ] && [[ $line == *'"tools/call"'* ]]; then
+      now=$(look 2>/dev/null) || now=$(sleep 0.2; look 2>/dev/null) || return 0   # cannot look, so nothing goes in
+      LC_ALL=C comm -z -13 <(base64 -d <<<"$list") <(base64 -d <<<"$now") | cmp -s - /dev/null || return 0
+    fi
+    printf '%s\n' "$line" || return 0; done; }
 umask 077
 jq --unbuffered -c -r --arg names "$names" --arg allow "$allow" --arg door "$(basename "$conf" .conf)" "$ask" 2>>"$log" \
+  | gate \
   | "${limit[@]}" bwrap "${args[@]}" --remount-ro / "${run[@]}" 2>/dev/null \
   | jq --unbuffered -c --arg names "$names" --arg allow "$allow" "$tell"

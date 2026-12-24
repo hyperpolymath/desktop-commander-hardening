@@ -50,6 +50,11 @@ The agent can also change its own config with `set_config_value`.
 | `sandbox/verify-sandbox.sh`
 | Run as the agent user; fails if it finds sudo, drive mounts, Windows programs on `PATH`, interop not disabled in `wsl.conf`, or if it *can actually run a Windows program* (a copy of your own `whoami.exe` placed there by setup). Run in an ordinary distro, it fails; that is the negative test.
 | Pairing an agent into a sandbox that is not really sealed
+
+| Web AIs without the paid relay
+| `gateway/*.sh`
+| _Doors_: each web AI gets its own address, key, folder and off switch, over your own free Cloudflare Tunnel. Read only and off unless you change it. Set-up, tests and limits are in link:docs/DOORS.adoc[docs/DOORS.adoc].
+| Paying for the hosted relay; one AI's access reaching another's files; secret files inside a shared folder
 |===
 
 Two WSL details the acceptance test accounts for: the `WSLInterop` binfmt handler lives in

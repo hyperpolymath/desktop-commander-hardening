@@ -15,10 +15,10 @@ http {
   client_body_temp_path $d/tmp; proxy_temp_path $d/tmp; fastcgi_temp_path $d/tmp; uwsgi_temp_path $d/tmp; scgi_temp_path $d/tmp;
   limit_req_zone "x\$http_cf_connecting_ip" zone=signin:1m rate=30r/m; limit_req_status 429;
   map \$http_origin \$foreign { "" 0; "$address" 0; "~^https://(${back#|})\$" 0; default 1; }
-  # One plain copy of each known setting and nothing else, so this check and the gateway read the same thing.
+  # Plain names only, one return address, and none of the settings that could replace it, so this check and the gateway read the same thing.
   map \$args \$auth_ok { default 0;
-    "~redirect_uri=.*&redirect_uri=" 0;
-    "~^(?=.*(^|&)redirect_uri=https(:|%3[Aa])(/|%2[Ff])(/|%2[Ff])(${back#|})(/|%2[Ff])[^&@\\\\\\\\]*(&|\$))((response_type|client_id|redirect_uri|state|code_challenge|code_challenge_method|scope|resource|nonce|prompt)=[^&]*(&|\$))+\$" 1; }
+    "~redirect_uri=.*&redirect_uri=" 0; "~(^|&)(request|request_uri|response_mode)=" 0;
+    "~^(?=.*(^|&)redirect_uri=https(:|%3[Aa])(/|%2[Ff])(/|%2[Ff])(${back#|})(/|%2[Ff])[^&@\\\\\\\\]*(&|\$))([A-Za-z0-9_-]+=[^&;]*(&|\$))+\$" 1; }
   server { listen 127.0.0.1:$port default_server; server_name _; return 421; }   # any other web address
   server {
     listen 127.0.0.1:$port; server_name ${host%%:*};
