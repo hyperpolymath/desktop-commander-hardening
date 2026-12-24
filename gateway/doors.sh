@@ -7,23 +7,24 @@
 #   doors.sh on NAME | off [NAME]              off with no name closes every door and the tunnel
 #   doors.sh forget NAME                       close it and cancel everything signed in through it; makes a new key
 #   doors.sh status | log NAME
+#   doors.sh tunnel token | on | off           let the internet reach the doors that are on (Cloudflare Tunnel)
 #
 # To allow writing or commands, edit ~/.doors/NAME/NAME.conf (write=yes, commands=yes), then turn it off and on.
 set -euo pipefail
-home=$HOME/.doors; lib=${DOORS_LIB:-/opt/doors}; me=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+home=$HOME/.doors; lib=${DOORS_LIB:-/opt/doors}; self=$(readlink -f "${BASH_SOURCE[0]}"); me=$(dirname "$self")
 die() { echo "doors: $*" >&2; exit 1; }
 umask 077; mkdir -p "$home"
 name() { [[ ${1:-} =~ ^[a-z][a-z0-9-]{0,30}$ ]] || die "a door name is small letters, digits and dashes"; n=$1; d=$home/$n; [ "${2:-}" = new ] || [ -f "$d/$n.conf" ] || die "no door called $n"; }
 get() { sed -n "s/^$1=//p" "$d/$n.conf" | tail -n 1; }
 # The process is known by the door folder in its command line, which is there from its first moment to its last.
-pid() { local p; p=$(cat "$d/pid" 2>/dev/null) && [ -n "$p" ] && kill -0 "$p" 2>/dev/null && tr "\0" "\n" < "/proc/$p/cmdline" 2>/dev/null | grep -cxF -- "$d/data" >/dev/null && echo "$p"; }
+pid() { local p; p=$(cat "$d/pid" 2>/dev/null) && [ -n "$p" ] && kill -0 "$p" 2>/dev/null && { tr "\0" "\n" < "/proc/$p/cmdline"; } 2>/dev/null | grep -cxF -- "$d/data" >/dev/null && echo "$p"; }
 answers() { curl -s --noproxy "*" -m 2 -o /dev/null -w "%{http_code}" -X POST "http://127.0.0.1:$(get port)/mcp" -d "{}" || true; }
 newkey() { head -c 24 /dev/urandom | base64 | tr '+/' '-_' > "$d/key"; }
 close() { local p; if p=$(pid); then kill -- "-$p" 2>/dev/null || true; for _ in $(seq 30); do kill -0 -- "-$p" 2>/dev/null || break; sleep 0.1; done; kill -9 -- "-$p" 2>/dev/null || true; fi
   # Say "off" only when nothing answers there any more.
   for _ in $(seq 20); do [ "$(answers)" = 000 ] && { rm -f "$d/pid"; echo "$n is off"; return 0; }; sleep 0.1; done
   echo "doors: WARNING: something still answers at $n, port $(get port). Stop it by hand." >&2; return 1; }
-tunnel_off() { local p; p=$(cat "$home/tunnel.pid" 2>/dev/null || true); [ -z "$p" ] || ! grep -qa cloudflared "/proc/$p/cmdline" 2>/dev/null || kill "$p"; rm -f "$home/tunnel.pid"; }
+tunnel_off() { local p; p=$(cat "$home/tunnel.pid" 2>/dev/null || true); if [ -n "$p" ] && { tr "\0" "\n" < "/proc/$p/cmdline"; } 2>/dev/null | grep -cxF -- "$home/tunnel.token" >/dev/null; then kill "$p"; for _ in $(seq 50); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done; kill -9 "$p" 2>/dev/null || true; fi; rm -f "$home/tunnel.pid"; }
 case ${1:-} in
   new) name "${2:-}" new; [ $# -eq 4 ] || die "usage: doors.sh new NAME https://ADDRESS FOLDER"
     [ ! -e "$d" ] || die "$n already exists"
@@ -47,7 +48,14 @@ case ${1:-} in
     tail -n 5 "$d/gateway.log" >&2; close >&2 || true; die "$n did not start" ;;
   off) if [ -n "${2:-}" ]; then name "$2"; close; else tunnel_off; left=0; for c in "$home"/*/*.conf; do [ -f "$c" ] || continue; n=$(basename "$c" .conf); d=$home/$n; close || left=1; done; [ $left = 0 ] || exit 1; echo "everything is off"; fi ;;
   forget) name "${2:-}"; close; rm -rf -- "${d:?}/data"; newkey; echo "$n: every sign-in is cancelled and there is a new key" ;;
+  tunnel) case ${2:-} in
+      token) [ -t 0 ] || die "paste the token on a terminal"; read -rsp "Paste the tunnel token from Cloudflare (it will not show): " k; echo; [[ $k =~ ^[A-Za-z0-9+/=_-]{60,}$ ]] || die "that does not look like a tunnel token"; printf %s "$k" > "$home/tunnel.token"; echo "saved" ;;
+      on) [ -s "$home/tunnel.token" ] || die "first: doors.sh tunnel token"; tunnel_off; command -v cloudflared >/dev/null || die "cloudflared is not installed"
+        setsid cloudflared tunnel --no-autoupdate run --token-file "$home/tunnel.token" > "$home/tunnel.log" 2>&1 < /dev/null &
+        echo $! > "$home/tunnel.pid"; sleep 3; kill -0 "$(cat "$home/tunnel.pid")" 2>/dev/null || { tail -n 3 "$home/tunnel.log" >&2; die "the tunnel did not start"; }; echo "the tunnel is on" ;;
+      off) tunnel_off; echo "the tunnel is off" ;;
+      *) die "tunnel token, on or off" ;; esac ;;
   status) for c in "$home"/*/*.conf; do [ -f "$c" ] || continue; n=$(basename "$c" .conf); d=$home/$n; printf '%-20s %-4s %s  write=%s commands=%s  %s\n' "$n" "$(pid >/dev/null && echo ON || echo off)" "$(get address)" "$(get write)" "$(get commands)" "$(get folder)"; done ;;
   log) name "${2:-}"; [ -f "$d/log" ] && cat "$d/log" ;;
-  *) sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n "2,12p" "$self" | sed "s/^# \{0,1\}//"; exit 2 ;;
 esac
