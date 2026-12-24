@@ -15,9 +15,14 @@ die() { echo "doors: $*" >&2; exit 1; }
 umask 077; mkdir -p "$home"
 name() { [[ ${1:-} =~ ^[a-z][a-z0-9-]{0,30}$ ]] || die "a door name is small letters, digits and dashes"; n=$1; d=$home/$n; [ "${2:-}" = new ] || [ -f "$d/$n.conf" ] || die "no door called $n"; }
 get() { sed -n "s/^$1=//p" "$d/$n.conf" | tail -n 1; }
-pid() { local p; p=$(cat "$d/pid" 2>/dev/null) && [ -n "$p" ] && kill -0 "$p" 2>/dev/null && grep -qa mcp-auth-proxy "/proc/$p/cmdline" && echo "$p"; }
+# The process is known by the door folder in its command line, which is there from its first moment to its last.
+pid() { local p; p=$(cat "$d/pid" 2>/dev/null) && [ -n "$p" ] && kill -0 "$p" 2>/dev/null && tr "\0" "\n" < "/proc/$p/cmdline" 2>/dev/null | grep -cxF -- "$d/data" >/dev/null && echo "$p"; }
+answers() { curl -s --noproxy "*" -m 2 -o /dev/null -w "%{http_code}" -X POST "http://127.0.0.1:$(get port)/mcp" -d "{}" || true; }
 newkey() { head -c 24 /dev/urandom | base64 | tr '+/' '-_' > "$d/key"; }
-close() { local p; if p=$(pid); then kill -- "-$p" 2>/dev/null || kill "$p"; for _ in $(seq 50); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done; kill -9 -- "-$p" 2>/dev/null || true; fi; rm -f "$d/pid"; echo "$n is off"; }
+close() { local p; if p=$(pid); then kill -- "-$p" 2>/dev/null || true; for _ in $(seq 30); do kill -0 -- "-$p" 2>/dev/null || break; sleep 0.1; done; kill -9 -- "-$p" 2>/dev/null || true; fi
+  # Say "off" only when nothing answers there any more.
+  for _ in $(seq 20); do [ "$(answers)" = 000 ] && { rm -f "$d/pid"; echo "$n is off"; return 0; }; sleep 0.1; done
+  echo "doors: WARNING: something still answers at $n, port $(get port). Stop it by hand." >&2; return 1; }
 tunnel_off() { local p; p=$(cat "$home/tunnel.pid" 2>/dev/null || true); [ -z "$p" ] || ! grep -qa cloudflared "/proc/$p/cmdline" 2>/dev/null || kill "$p"; rm -f "$home/tunnel.pid"; }
 case ${1:-} in
   new) name "${2:-}" new; [ $# -eq 4 ] || die "usage: doors.sh new NAME https://ADDRESS FOLDER"
@@ -28,16 +33,19 @@ case ${1:-} in
     mkdir "$d"; printf 'address=%s\nport=%s\nserver=files\nfolder=%s\nwrite=no\ncommands=no\n' "$3" "$port" "$(realpath -e -- "$4")" > "$d/$n.conf"; newkey
     echo "made $n: read only, no commands, off. Turn it on with: doors.sh on $n" ;;
   key) name "${2:-}"; [ -t 1 ] || [ "${DOORS_TEST:-}" = 1 ] || die "a key is shown on a terminal only"; cat "$d/key" ;;
-  on) name "${2:-}"; ! pid >/dev/null || die "$n is already on"
+  on) name "${2:-}"; ! pid >/dev/null || die "$n is already on"; [ "$(answers)" = 000 ] || die "something else is using port $(get port)"
     # Its own process group, a bare environment, this computer only. The key goes in by environment, so it is not in the process list.
-    setsid env -i HOME="$HOME" PATH="$lib/bin:$lib/node/bin:/usr/bin:/bin" DOORS_LIB="$lib" PASSWORD="$(cat "$d/key")" "$lib/bin/mcp-auth-proxy" \
+    k=$(cat "$d/key")
+    ( for v in $(compgen -e); do unset "$v" 2>/dev/null || true; done; PASSWORD=$k PATH=$lib/bin:$lib/node/bin:/usr/bin:/bin HOME=${home%/.doors} DOORS_LIB=$lib
+      export PASSWORD PATH HOME DOORS_LIB
+      exec setsid "$lib/bin/mcp-auth-proxy" \
       --listen "127.0.0.1:$(get port)" --no-auto-tls --external-url "$(get address)" --data-path "$d/data" --repository-backend local \
       --consent-title "Door: $n" --consent-description "Folder $(get folder). Writing: $(get write). Commands: $(get commands)." \
-      -- "$me/door-inner.sh" "$d/$n.conf" "$d/log" > "$d/gateway.log" 2>&1 < /dev/null &
-    echo $! > "$d/pid"
-    for _ in $(seq 100); do [ "$(curl -s --noproxy '*' -m 2 -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$(get port)/mcp" -d '{}')" = 401 ] && { echo "$n is on, and refuses callers with no key"; exit 0; }; pid >/dev/null || break; sleep 0.2; done
-    tail -n 5 "$d/gateway.log" >&2; close >&2; die "$n did not start" ;;
-  off) if [ -n "${2:-}" ]; then name "$2"; close; else tunnel_off; for c in "$home"/*/*.conf; do [ -f "$c" ] || continue; n=$(basename "$c" .conf); d=$home/$n; close; done; echo "everything is off"; fi ;;
+      -- "$me/door-inner.sh" "$d/$n.conf" "$d/log" > "$d/gateway.log" 2>&1 < /dev/null ) &
+    p=$!; echo "$p" > "$d/pid"
+    for _ in $(seq 150); do [ "$(answers)" = 401 ] && pid >/dev/null && { echo "$n is on, and refuses callers with no key"; exit 0; }; kill -0 "$p" 2>/dev/null || break; sleep 0.2; done
+    tail -n 5 "$d/gateway.log" >&2; close >&2 || true; die "$n did not start" ;;
+  off) if [ -n "${2:-}" ]; then name "$2"; close; else tunnel_off; left=0; for c in "$home"/*/*.conf; do [ -f "$c" ] || continue; n=$(basename "$c" .conf); d=$home/$n; close || left=1; done; [ $left = 0 ] || exit 1; echo "everything is off"; fi ;;
   forget) name "${2:-}"; close; rm -rf -- "${d:?}/data"; newkey; echo "$n: every sign-in is cancelled and there is a new key" ;;
   status) for c in "$home"/*/*.conf; do [ -f "$c" ] || continue; n=$(basename "$c" .conf); d=$home/$n; printf '%-20s %-4s %s  write=%s commands=%s  %s\n' "$n" "$(pid >/dev/null && echo ON || echo off)" "$(get address)" "$(get write)" "$(get commands)" "$(get folder)"; done ;;
   log) name "${2:-}"; [ -f "$d/log" ] && cat "$d/log" ;;

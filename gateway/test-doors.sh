@@ -69,6 +69,7 @@ echo "-- cutting off"
 doors forget chat >/dev/null; doors on chat >/dev/null
 t "after forget, chat's old key is dead" "$(code 18101 -H "authorization: Bearer $B")" 401
 t "and claude's still works" "$(code 18100 -H "authorization: Bearer $A")" 200
+for i in 1 2 3; do doors off claude; doors on claude; done > "$HOME/cycles"; t "off and on three times" "$(grep -c "claude is off$" "$HOME/cycles")$(grep -c "claude is on" "$HOME/cycles")$(wc -l < "$HOME/cycles")" 336
 doors off >/dev/null; t "off closes every door" "$(code 18100 -H "authorization: Bearer $A")$(code 18101)" 000000
 t "and leaves nothing running" "$(pgrep -u "$(id -u)" -f "$HOME|desktop-commander" | grep -cvx $$)" 0
 
