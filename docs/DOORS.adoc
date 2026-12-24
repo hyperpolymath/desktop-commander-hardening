@@ -150,3 +150,16 @@ To allow writing or commands, edit `~/.doors/claude/claude.conf` (`write=yes`, `
 * If Claude cannot connect although the page in step 5 answers 401, look in Cloudflare under *Security* for a rule that blocks bots or AI crawlers on that address.
 * Whatever an AI reads goes to that AI's company, through Cloudflare. Cloudflare can see it too.
 * An AI can be misled by text in a file it reads. Keep writing and commands off unless you need them.
+
+== Tried, not shipped: the same thing in a container
+
+On 24 December 2026 the doors also ran inside one Wolfi container, on rootless Podman 4.9 with runc. All 97 tests passed, with every
+capability dropped, `no-new-privileges`, a read-only image, no network and Podman's normal system-call filter. One setting had to
+be loosened, `--security-opt unmask=ALL`, because the inner sandbox mounts its own `/proc`.
+
+* Wolfi packages used: `bash coreutils findutils sed grep gawk bubblewrap nginx-mainline jq curl openssl procps diffutils libatomic
+  libstdc++ util-linux-misc setpriv ca-certificates-bundle`. Wolfi has no `cloudflared` package, so the tunnel needs its own container.
+* With gVisor as the runtime, the inner sandbox worked with nothing loosened. The full test run was too slow for its time limit: 91
+  passed and 2 failed before it was cut off. Both failures were in tests that wait a fixed time.
+* A container would also hide the sign-in page behind a door from other programs in `dc-sandbox`.
+* Not tested: a limit on total memory, the tunnel in its own container, and Podman inside `dc-sandbox`, which runs without systemd.
