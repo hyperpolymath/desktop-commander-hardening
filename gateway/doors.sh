@@ -58,5 +58,5 @@ case ${1:-} in
       *) die "tunnel token, on or off" ;; esac ;;
   status) for c in "$home"/*/*.conf; do [ -f "$c" ] || continue; n=$(basename "$c" .conf); d=$home/$n; printf '%-20s %-4s %s  write=%s commands=%s  %s\n' "$n" "$(pid >/dev/null && echo ON || echo off)" "$(get address)" "$(get write)" "$(get commands)" "$(get folder)"; pid >/dev/null || jq -r 'select(.closed) | "    closed itself at \(.time): \(.closed)"' "$d/log" 2>/dev/null | tail -n 1 || true; done ;;
   log) name "${2:-}"; [ -f "$d/log" ] && cat "$d/log" ;;
-  *) sed -n "2,13p" "$self" | sed "s/^# \{0,1\}//"; exit 2 ;;
+  *) sed -n "/^# One door per AI/,/^set /{/^#/s/^# \{0,1\}//p}" "$self"; exit 2 ;;
 esac
