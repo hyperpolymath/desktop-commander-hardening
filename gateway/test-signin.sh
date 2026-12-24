@@ -23,22 +23,24 @@ if [ -z "$back" ]; then # consent page
 fi
 [ -z "${DEBUG:-}" ] || { echo "page: $page" | grep -iE '<form|<input|<button' ; echo "back=$back"; }
 code_=$(sed -nE 's/.*[?&]code=([^&]*).*/\1/p' <<<"$back"); t "the right password returns a code" "$([ -n "$code_" ] && echo yes || echo no)" yes
+[ -z "${TOKEN_FILE:-}" ] || exec 3>"$TOKEN_FILE"
 tok() { post "$U/.idp/token" -d "$1"; }
 j=$(tok "grant_type=authorization_code&client_id=$CID&code=$code_&redirect_uri=$(jq -rn --arg x $CB '$x|@uri')&code_verifier=$V")
 AT=$(jq -r '.access_token // empty' <<<"$j"); RT=$(jq -r '.refresh_token // empty' <<<"$j"); t "the code gives a token" "$([ -n "$AT" ] && echo yes || echo no)" yes
 j2=$(tok "grant_type=authorization_code&client_id=$CID&code=$code_&redirect_uri=$(jq -rn --arg x $CB '$x|@uri')&code_verifier=$V"); t "a code works only once" "$(jq -r 'has("access_token")' <<<"$j2")" false
+[ -z "${TOKEN_FILE:-}" ] || { printf %s "$AT" >&3; exit 0; }
 rpc() { post "$U/mcp" -H "authorization: Bearer ${T:-$AT}" -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' ${SID:+-H "mcp-session-id: $SID"} -D "$w/h" -d "$1" | sed -n 's/^data: //p;/^{/p' | tail -n 1; }
 connect() { SID=; rpc '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"'"$1"'","version":"1"}}}' > "$w/i"; SID=$(tr -d '\r' < "$w/h" | awk -F': ' 'tolower($1)=="mcp-session-id"{print $2}'); rpc '{"jsonrpc":"2.0","method":"notifications/initialized"}' >/dev/null; }
 if [ -n "$AT" ]; then
   connect one; echo "server: $(jq -c .result.serverInfo "$w/i")"
   n=$(rpc '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | jq '.result.tools|length'); t "tools are listed ($n)" "$([ "${n:-0}" -gt 0 ] && echo yes || echo no)" yes
   if [ "$MODE" = desktop ]; then call() { rpc "$(jq -nc --arg n "$1" --argjson a "$2" '{jsonrpc:"2.0",id:9,method:"tools/call",params:{name:$n,arguments:$a}}')" | jq -r '.result.content[0].text // (.error|tostring)'; }
-    call write_file '{"path":"/home/dcagent/hello.txt","content":"written by a web AI"}' >/dev/null
-    t "a file is written and read back" "$(call read_file '{"path":"/home/dcagent/hello.txt"}' | grep -c 'written by a web AI')" 1
+    call write_file '{"path":"${WORK:-/work}/hello.txt","content":"written by a web AI"}' >/dev/null
+    t "a file is written and read back" "$(call read_file '{"path":"${WORK:-/work}/hello.txt"}' | grep -c 'written by a web AI')" 1
     t "a command runs, as the limited user" "$(call start_process '{"command":"echo I-am-$(id -un)","timeout_ms":5000}' | grep -c 'I-am-dcagent')" 1
     call start_process '{"command":"cat /root/.bashrc /etc/shadow; echo done","timeout_ms":5000}' > "$w/root"; t "it cannot read another user's files" "$(grep -c 'root:' "$w/root")" 0
     S1=$SID; connect two; t "a second AI connects at the same time" "$(jq -r .result.serverInfo.name "$w/i")" desktop-commander; SID=$S1
-    t "the first AI still works" "$(call read_file '{"path":"/home/dcagent/hello.txt"}' | grep -c 'written by')" 1; fi
+    t "the first AI still works" "$(call read_file '{"path":"${WORK:-/work}/hello.txt"}' | grep -c 'written by')" 1; fi
   t "the token can be renewed without signing in" "$(tok "grant_type=refresh_token&client_id=$CID&refresh_token=$RT" | jq 'has("access_token")')" true
 fi
 echo "$ok passed, $bad failed"; [ "$bad" -eq 0 ]
