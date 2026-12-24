@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
 # Install the doors inside the dc-sandbox distro. Run as root there. Turns nothing on.
 # Undo: rm -rf /opt/doors /usr/local/bin/doors
 set -euo pipefail

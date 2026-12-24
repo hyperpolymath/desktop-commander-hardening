@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
 # What stands behind one door: a tool filter, then the MCP server in a bubblewrap sandbox.
 # Started by the sign-in gateway, never by hand:  door-inner.sh <door.conf> <log file>
 #

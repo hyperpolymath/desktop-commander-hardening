@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
 # Runs one open door: the front, the sign-in gateway, and a watch for new secret files. When any of them ends,
 # the whole door closes. Started by doors.sh, never by hand:  door-outer.sh <~/.doors/NAME/data>, key in $PASSWORD
 set -euo pipefail

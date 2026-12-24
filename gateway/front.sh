@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
 # Print the nginx settings for the front of one door:  front.sh <door.conf> <folder for its files>
 # It lets through only what the sign-in and the tools need, for one web address, and sends the result of a
 # sign-in only to the AI the door was made for. The gateway behind it has no such setting.

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
 # Tries to get through the doors. Run as an ordinary user, with everything installed under DOORS_LIB.
 # Each line says what was tried; a FAIL means a door let something through, or refused something it should allow.
 # shellcheck disable=SC2016,SC2001,SC2034  # commands for the far side stay unexpanded

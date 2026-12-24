@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
 # One door per AI, each with its own address, key, folder and off switch. Everything is off until you turn it on,
 # and nothing starts by itself after a restart.
 #

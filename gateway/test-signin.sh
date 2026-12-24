@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
 # End-to-end test of a sign-in gateway in front of an MCP server, acting as a web AI would.
 #   e2e.sh <base url> <password> [desktop]     "desktop" also writes, reads and runs something through it
 set -uo pipefail
