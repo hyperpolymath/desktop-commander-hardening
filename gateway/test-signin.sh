@@ -8,7 +8,7 @@ post() { curl -s -m 20 -X POST "$@"; }
 code() { curl -s -m 20 -o /dev/null -w '%{http_code}' "$@"; }
 t "no token is refused" "$(code -X POST "$U/mcp" -d '{}')" 401
 t "a made-up token is refused" "$(code -X POST "$U/mcp" -H 'authorization: Bearer x.y.z' -d '{}')" 401
-CB=https://example.invalid/cb
+CB=${BACK:-https://claude.ai/api/mcp/auth_callback}
 CID=$(post "$U/.idp/register" -H 'content-type: application/json' -d "{\"client_name\":\"t\",\"redirect_uris\":[\"$CB\"],\"token_endpoint_auth_method\":\"none\",\"grant_types\":[\"authorization_code\",\"refresh_token\"],\"response_types\":[\"code\"]}" | jq -r .client_id)
 V=$(openssl rand -hex 32); C=$(printf %s "$V" | openssl dgst -sha256 -binary | base64 | tr '+/' '-_' | tr -d '=')
 start() { curl -s -m 9 -o /dev/null -c "$J" -b "$J" -w '%{redirect_url}' "$U/.idp/auth?response_type=code&client_id=$CID&redirect_uri=$(jq -rn --arg x "$1" '$x|@uri')&state=abc12345678&code_challenge=$C&code_challenge_method=S256"; }
