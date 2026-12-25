@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC-BY-SA-4.0
 = Changelog
 
-== 1.0.0 (unreleased)
+== 1.0.0
 
 First version with a full test run on real WSL behind its claims.
 
