@@ -17,7 +17,7 @@ the outside-fail step is the fault injection.
 == Receipt state
 
 * Done: the whole route runs from one script, `tests/Invoke-Acceptance.ps1`, on real WSL with pin 0.3.6. The machine
-  receipt is `docs/receipts/acceptance.json`. The outside-fail step is the fault injection, with six named failures.
+  receipts are `docs/receipts/acceptance.json` and `acceptance-pwsh.json`, one for each PowerShell. The outside-fail step is the fault injection, with six named failures.
   Three more injections cross isolation with acceptance: each shared-folder protection taken away by itself, a lockfile
   that is not the pin, and a stand-in for a taken-over agent attacking the setup as it is applied again.
 * Owed: a receipt from a CI run (see `docs/TESTING-TAXONOMY.adoc`); Mathesis atlas grade (derived only from a machine

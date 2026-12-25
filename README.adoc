@@ -167,7 +167,9 @@ everyday environment, which the sandboxed agent can no longer reach.
   starts as the agent in that moment can connect to it, and so open windows on your desktop and use the clipboard that
   WSLg shares with Windows. The agent itself is started only after the boundary test has seen it all gone. To take WSLg
   away altogether, for every distro, put `guiApplications=false` under `[wsl2]` in `%USERPROFILE%\.wslconfig`.
-* GPU: each distro sees Windows' GPU drivers read-only at `/usr/lib/wsl/drivers`.
+* GPU: each distro, the sandbox too, sees Windows' GPU drivers read-only at `/usr/lib/wsl/drivers`, and the GPU device
+  `/dev/dxg`. WSL has settings for this: `[gpu] enabled=false` in a distro's `wsl.conf`, and `gpuSupport=false` in
+  `.wslconfig` for all distros. This kit does not set them, and has not tested what they take away.
 * WSL itself: all distros run in one virtual machine, on one Linux kernel. Everything this kit does is configuration
   inside that machine, and is tested from inside it. "The agent cannot reach Windows files" means that as an
   unprivileged user it has no route the tests could find. A flaw in the kernel, or root inside the sandbox, would be
@@ -180,8 +182,9 @@ home directory, cloud-sync folders or backup locations, and retire any host-side
 == Status
 
 Tested on Windows 11 with WSL 3.0.5, Debian 13 and Desktop Commander 0.3.6 (Node 26.13.1 LTS in the sandbox). The
-full run on real WSL is `tests/Invoke-Acceptance.ps1`, and its latest result, with the commit it ran on, is in
-link:docs/receipts/acceptance.json[docs/receipts/acceptance.json]. In a throwaway distro it:
+full run on real WSL is `tests/Invoke-Acceptance.ps1`. Its latest results, with the commit they ran on, are in
+`docs/receipts/`: link:docs/receipts/acceptance.json[acceptance.json] from Windows PowerShell 5.1 and
+link:docs/receipts/acceptance-pwsh.json[acceptance-pwsh.json] from PowerShell 7. In a throwaway distro it:
 
 * builds the sandbox and passes the boundary test;
 * installs the pinned agent from the frozen lockfile, and checks that it answers as an MCP server;
