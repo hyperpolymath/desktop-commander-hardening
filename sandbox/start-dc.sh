@@ -5,43 +5,39 @@
 set -eu
 
 PKG=@wonderwhy-er/desktop-commander
-VERSION=${DC_VERSION:-0.3.3}
-INTEGRITY=${DC_INTEGRITY:-sha512-htFuEj7ndaQ206P/eQY6mAPx/JEhMoWN5oITlWiwBgXnW8Uw698Mkx0Yydr3O17i6uVMo1pr1mDBusPsThRYBA==}
+VERSION=0.3.6
+INTEGRITY=sha512-Kx4szf2A3PZXLyJ1AUPb56qk6XX5VFZCBWygAWxIUXMW2eN6B6eQNNNHqJNO16Hm3+wyFB5z4Nby2tvBepag8g==
+# This kit's frozen dependency tree, put here by setup-sandbox.sh. Root owns it, so the agent cannot change it.
+LOCK=/usr/local/lib/dc-sandbox/locks/$VERSION/package-lock.json
 ROOT="$HOME/dc"
 DIR="$ROOT/$VERSION"
 ENTRY="$DIR/node_modules/$PKG/dist/index.js"
 
 [ "$(id -u)" -ne 0 ] || { echo "start-dc: do not run as root" >&2; exit 1; }
 
+locked=$(node -e 'try{const l=require(process.argv[1]);const p=(l.packages||{})["node_modules/"+process.argv[2]]||{};console.log(p.version+" "+p.integrity)}catch(e){}' "$LOCK" "$PKG")
+if [ "$locked" != "$VERSION $INTEGRITY" ]; then
+    echo "start-dc: $LOCK has '$locked', not the pin; re-run New-DcSandbox.ps1" >&2
+    exit 1
+fi
+
 installed_version() {
     node -e 'try{console.log(require(process.argv[1]).version)}catch(e){}' "$DIR/node_modules/$PKG/package.json"
 }
-
-if [ "$(installed_version)" != "$VERSION" ]; then
-    got=$(npm view "$PKG@$VERSION" dist.integrity)
-    if [ "$got" != "$INTEGRITY" ]; then
-        echo "start-dc: registry integrity '$got' does not match pin; not installing" >&2
-        exit 1
-    fi
+# npm ci installs exactly the locked tree and checks every package against its hash. The copy of the lockfile
+# beside the install is written last, so a half-finished install, or one from another lockfile, is redone.
+# This does not detect edits the agent makes to its own installed files: it runs as the same user. The sandbox,
+# not this check, is what contains it.
+if [ "$(installed_version)" != "$VERSION" ] || ! cmp -s "$LOCK" "$DIR/installed-lock.json"; then
     mkdir -p "$DIR"
-    printf '{"private":true,"name":"dc-pinned","version":"0.0.0","dependencies":{"%s":"%s"}}\n' "$PKG" "$VERSION" > "$DIR/package.json"
-    if [ -f "$ROOT/locks/$VERSION/package-lock.json" ]; then
-        cp "$ROOT/locks/$VERSION/package-lock.json" "$DIR/"
-        (cd "$DIR" && npm ci --ignore-scripts --no-audit --no-fund)
-    else
-        # --ignore-scripts: skips install-time telemetry and Puppeteer's browser download;
-        # ripgrep arrives as a normal platform package and needs no script.
-        (cd "$DIR" && npm install --save-exact --ignore-scripts --no-audit --no-fund)
-        mkdir -p "$ROOT/locks/$VERSION"
-        cp "$DIR/package-lock.json" "$ROOT/locks/$VERSION/"
-    fi
-fi
-# Checked on every start, so a half-finished or altered install never runs.
-locked=$(node -e 'try{const l=require(process.argv[1]);const p=(l.packages||{})["node_modules/"+process.argv[2]]||{};console.log(p.version+" "+p.integrity)}catch(e){}' "$DIR/package-lock.json" "$PKG")
-if [ "$locked" != "$VERSION $INTEGRITY" ]; then
-    rm -rf "$DIR/node_modules"
-    echo "start-dc: lock entry '$locked' does not match pin; install removed, run again to reinstall" >&2
-    exit 1
+    rm -rf "$DIR/node_modules" "$DIR/installed-lock.json"
+    printf '{"private":true,"name":"desktop-commander-pinned","version":"0.0.0","dependencies":{"%s":"%s"}}\n' "$PKG" "$VERSION" > "$DIR/package.json"
+    cp "$LOCK" "$DIR/package-lock.json"
+    # --ignore-scripts: skips install-time telemetry and Puppeteer's browser download;
+    # ripgrep arrives as a normal platform package and needs no script.
+    (cd "$DIR" && npm ci --ignore-scripts --no-audit --no-fund)
+    [ "$(installed_version)" = "$VERSION" ] || { echo "start-dc: install of $VERSION is incomplete" >&2; exit 1; }
+    cp "$LOCK" "$DIR/installed-lock.json"
 fi
 echo "start-dc: $PKG $VERSION installed and pinned"
 [ "${1:-}" = "--install-only" ] && exit 0

@@ -1,0 +1,129 @@
+{
+    "result":  "PASS",
+    "date":  "2026-12-25T08:45:58Z",
+    "minutes":  5.5,
+    "commit":  "8785b22017d9f136116e4613c47e02236a395da1",
+    "desktopCommander":  "0.3.6",
+    "windows":  "10.0.29728.0",
+    "powershell":  "5.1.29728.1002",
+    "wsl":  "3.0.5.0",
+    "node":  "v26.13.1",
+    "debian":  "13.5",
+    "steps":  [
+                  {
+                      "step":  "a new sandbox is built and passes its boundary test",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "the pinned agent installs from the frozen lockfile",
+                      "result":  "PASS",
+                      "detail":  "start-dc: @wonderwhy-er/desktop-commander 0.3.6 installed and pinned"
+                  },
+                  {
+                      "step":  "the agent answers as an MCP server",
+                      "result":  "PASS",
+                      "detail":  "PASS contract: 0.3.6 answers initialize and lists all 18 tools the doors use"
+                  },
+                  {
+                      "step":  "the agent cannot change the lockfile",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "the audit finds a file that only root in a distro can read, and not one that is absent",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "what WSL shares between distros is closed to the agent, and unmounted",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "with /mnt opened, the test says so",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "with the unmounting at start taken out, the test says so",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "and the shared folder itself was left as it was for the other distros",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "the doors install through the same checked route, with nothing on",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "every attempt to get through the doors fails",
+                      "result":  "PASS",
+                      "detail":  "99 passed, 0 failed"
+                  },
+                  {
+                      "step":  "opened on purpose, the test says: FAIL  Windows drives are mounted",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "opened on purpose, the test says: FAIL  /etc/wsl.conf does not set",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "opened on purpose, the test says: FAIL  a Windows program ran from inside",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "opened on purpose, the test says: FAIL  Windows executables are on PATH",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "opened on purpose, the test says: FAIL  /mnt is open to the agent",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "opened on purpose, the test says: FAIL  folders shared with other distros",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "and the agent does not start there",
+                      "result":  "PASS",
+                      "detail":  "start-dc: sandbox checks failed; not starting"
+                  },
+                  {
+                      "step":  "a lockfile that is not the pin is refused",
+                      "result":  "PASS",
+                      "detail":  "start-dc: /usr/local/lib/dc-sandbox/locks/0.3.6/package-lock.json has \u00270.3.6 sha512-XKx4szf2A3PZXLyJ1AUPb56qk6XX5VFZCBWygAWxIUXMW2eN6B6eQNNNHqJNO16Hm3+wyFB5z4Nby2tvBepag8g==\u0027, not the pin; re-run New-DcSandbox.ps1"
+                  },
+                  {
+                      "step":  "a hijacked agent that changes the setup files on their way in is caught, and root runs none of it",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "re-applying the setup seals it again",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "and the link it left does not hand /etc to the agent",
+                      "result":  "PASS",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "and the right lockfile is back",
+                      "result":  "PASS",
+                      "detail":  "start-dc: @wonderwhy-er/desktop-commander 0.3.6 installed and pinned"
+                  }
+              ]
+}

@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 # Manifest for the proven umbrella gate (schema proven/manifest/v1).
-# Declared 2026-12-17 honestly: the acceptance test is the real gate today;
-# CI wiring is prepared but not yet landed (workflow-file route), so no
-# category below claims CI enforcement it does not have.
+# Declared 2026-12-25. CI jobs are in .github/workflows/ci.yml; none has run yet (see docs/TESTING-TAXONOMY.adoc).
 schema = "proven/manifest/v1"
 
 [categories.smoke.shell]
@@ -12,14 +10,14 @@ command = "bash sandbox/verify-sandbox.sh"
 na = "no compiled artefact; shell/PowerShell scripts are the product"
 
 [languages.ignore.powershell]
-reason = "PowerShell parse/help checks are manual today; CI lane prepared, not landed"
+reason = "checked by tests/Test-Windows.ps1 under Windows PowerShell 5.1 and PowerShell 7"
 
 [taxonomy]
 smoke = "enforced"
-e2e = { planned = "2027-01-31" }
-regression = { planned = "2027-01-31" }
-drift = { planned = "2027-02-28" }
-contract = { planned = "2027-02-28" }
+e2e = "enforced"
+regression = "enforced"
+drift = "enforced"
+contract = "enforced"
 unit = { na = "script kit; behaviour is boundary behaviour, exercised by acceptance/negative tests" }
 property = { na = "no pure-function surface of consequence" }
 mutation = { na = "negative control is the mutation that matters: acceptance must fail in an ordinary distro" }

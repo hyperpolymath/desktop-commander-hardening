@@ -1,22 +1,27 @@
 // SPDX-License-Identifier: CC-BY-SA-4.0
 = Testing taxonomy declaration
 
-Declared against the estate 18x14 taxonomy honestly, 2026-12-17. This is a
-declaration, not a grade: categories marked planned/owed have no honest gate
-yet, and N/A cells state why.
+Declared against the estate 18x14 taxonomy, 2026-12-25. This is a declaration, not a grade, and N/A cells state why.
 
 [cols="1,1,3",options="header"]
 |===
 | Category | State | Evidence / justification
-| smoke | enforced (manual) | `sandbox/verify-sandbox.sh` acceptance test, pass recorded 2026-12-15 on pin 0.3.3; re-run owed on 0.3.6
-| negative control | enforced (manual) | Acceptance test fails in an ordinary distro, as required
-| e2e | planned | Full Windows+WSL run in CI needs a Windows runner route
-| regression | planned | Pin-bump regression = acceptance re-run per pin; process declared, CI owed
-| drift | planned | Lockfile/advisory drift check per bump
-| contract | planned | MCP `initialize` contract check exists manually; automate
-| unit/property/mutation/fuzz/chaos/bench | N/A | See `.proven.toml` justifications; no performance or parser claim is made
+| smoke | by hand, with receipt | `sandbox/verify-sandbox.sh`; also runs at every start of the sandboxed agent, which does not start if it fails
+| negative control | by hand, with receipt; CI | `tests/Invoke-Acceptance.ps1` opens the sandbox on purpose: each of the two shared-folder protections by itself, then everything at once, and expects the six named failures. `tests/seal-in-container.sh` runs the unmounting without its "private first" step and expects another distro's view to be damaged. CI expects the boundary test to fail on an ordinary machine
+| e2e | by hand, with receipt | `tests/Invoke-Acceptance.ps1` on real WSL. Not in CI: hosted runners cannot be relied on for WSL2
+| e2e (attack on the setup) | by hand, with receipt | In the same run, a stand-in for a taken-over agent leaves a link where root used to make a folder, and changes the setup's files as they arrive. The setup must refuse, root must run none of it, and `/etc` must stay root's. The code before 1.0.0 fails both (`docs/ADVERSARIAL-REVIEW-2026-12-25.adoc`)
+| e2e (doors) | by hand, with receipt; CI | `gateway/test-doors.sh`, on WSL and in a clean Debian 13 container (`tests/doors-in-container.sh`)
+| e2e (unmounting) | by hand; CI | `tests/seal-in-container.sh`, in a privileged Debian 13 container: the shared folders are empty for the sandbox, and whole for everyone else
+| regression | CI | `tests/Test-Windows.ps1` under PowerShell 5.1 and 7; `tests/pins.mjs` for pins that drift apart
+| drift | CI, weekly | `tests/pins.mjs --advisories`
+| contract | CI, and in the acceptance run | `tests/contract.mjs`: MCP `initialize`, and every tool the doors use
+| static | CI | `shellcheck -S warning`, PowerShell parse and help
+| unit/property/mutation/fuzz/chaos/bench | N/A | See `.proven.toml`; no performance or parser claim is made
 |===
 
-CI: a canonical `CI / gate` lane (shellcheck, PowerShell parse, lockfile
-audit) is prepared; until the workflow file lands via the maintainer route,
-CI enforcement is *owed*, not claimed.
+"CI" means the job is in `.github/workflows/ci.yml` and the same script was run by hand. *No CI run has happened yet*:
+since at least 24 December 2026 GitHub has refused to start jobs in this private repository because of a billing limit.
+Public repositories do not use billed minutes.
+
+A hosted Windows runner is always elevated. There the launcher checks reduce to one, that an elevated shell is refused,
+and the log says that the others were skipped.

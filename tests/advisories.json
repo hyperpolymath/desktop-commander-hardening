@@ -1,0 +1,10 @@
+{
+  "checked": "2026-12-25",
+  "known": [
+    "@wonderwhy-er/desktop-commander high",
+    "exceljs high",
+    "unzipper high",
+    "uuid moderate",
+    "zod high"
+  ]
+}

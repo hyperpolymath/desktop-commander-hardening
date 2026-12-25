@@ -1,0 +1,156 @@
+= Doors: let web AIs use a folder on this computer, free
+:toc: macro
+
+Each AI gets its own _door_: its own web address, key, folder and off switch. It replaces the paid relay of Desktop
+Commander. Desktop Commander itself is free, and here it runs behind your own sign-in page and a Cloudflare Tunnel.
+
+toc::[]
+
+== What works today
+
+[cols="2,4"]
+|===
+| AI | State
+
+| Claude (web, phone, desktop) | Expected to work; *not yet tried with the real Claude*. The gateway's authors list Claude as working. Every step was tested with a stand-in, and the sign-in with a real Chrome.
+| ChatGPT Business or Edu | Expected to work; *not yet tried*. A workspace owner or admin must first allow developer mode. Some ChatGPT modes want tools called `search` and `fetch`, which this does not have.
+| Gemini and others on the web | Unknown. They need custom MCP servers with OAuth sign-in and automatic registration.
+| Local AIs on this computer | Need no door. They can start Desktop Commander or boj-server directly, free. Coordination between local AIs (`coord_*`) can never be given a door.
+|===
+
+Not tested at all: a real Cloudflare Tunnel. The tests ran inside a `dc-sandbox` on Windows' own WSL, and on clean Debian 13 in a container.
+
+== Set it up
+
+You need the `dc-sandbox` from this kit, and a domain that is already on Cloudflare. A door reaches *only* a folder inside
+`dc-sandbox`. It cannot see your Windows drives. Do the steps in order and stop if one does not look right.
+
+=== 1. Install
+
+In PowerShell, in your copy of this repository:
+
+[source,powershell]
+----
+.\windows\New-DcSandbox.ps1 -Doors
+----
+
+This stops everything in the sandbox, applies its setup again, and then installs the doors. It takes a few minutes and
+turns nothing on. The sandbox's administrator runs the files, so the script first checks that what arrived in there is
+what it sent.
+
+It worked if:: it says `RESULT: all boundary checks passed`, and further down a line that starts `Installed. Nothing is on.`
+If it says that what root received is not what this script sent:: stop here. Something inside the sandbox changed the files, and the message says what to do.
+Undo:: `wsl -d dc-sandbox -u root --exec rm -rf /opt/doors /usr/local/bin/doors`
+
+=== 2. Check it on your computer
+
+[source,powershell]
+----
+wsl -d dc-sandbox --exec /opt/doors/test-doors.sh
+----
+
+With every door off, it tries to break in for about a minute, using a practice folder that it deletes afterwards.
+
+It worked if:: the last line says `0 failed`. If not, stop here and keep the output.
+
+=== 3. Make a door for Claude
+
+Open the sandbox with `wsl -d dc-sandbox --cd ~`, and *keep this window open* while you use the doors: Windows may stop
+the sandbox soon after its last window closes, which closes the doors too. Put your own domain in place of `example.net`:
+
+[source,bash]
+----
+mkdir -p ~/for-claude
+doors new claude https://claude.example.net ~/for-claude claude
+doors on claude
+----
+
+Put files in from Windows at `\\wsl.localhost\dc-sandbox\home\dcagent\for-claude`.
+
+It worked if:: it says `claude is on, and refuses callers with no key`.
+Undo:: `doors off claude`, then `rm -r ~/.doors/claude`
+
+=== 4. Connect it to the internet
+
+. In the Cloudflare dashboard, open *Networking > Tunnels* and select *Create a tunnel*. Name it, for example, `titanic`.
+. Choose Debian. Cloudflare shows an install command. *Do not run it*, because it would start the tunnel at every boot. Copy it.
+. In the sandbox window, run `doors tunnel token` and paste it. It will not show. Then run `doors tunnel on`.
+. Back in Cloudflare, continue once it says connected. Under *Routes*, choose *Add route*, then *Published application*:
+  hostname `claude` + your domain, service URL `http://localhost:18100`.
+
+It worked if:: `https://claude.example.net/mcp` opened in a browser says `401` or `unauthorized`, not your files.
+Undo:: `doors tunnel off`, then delete the route and the tunnel in Cloudflare.
+
+The token is a key: anyone who has it can answer in your address's place. Paste it only there, never into a chat.
+
+=== 5. Add it to Claude
+
+. In Claude, open *Customize > Connectors*, choose *Add custom connector*, and enter `https://claude.example.net/mcp`.
+. Choose *Connect*. Your own sign-in page opens, titled _Door: claude_.
+. In the sandbox window, run `doors key claude`. Type or paste the key into that page only, and approve.
+. Ask Claude: "List the files in /work."
+
+It worked if:: Claude lists your folder, and `doors log claude` shows the request.
+Undo:: remove the connector in Claude, and run `doors forget claude` to cancel its access at once.
+
+Only approve a sign-in that you have just started yourself.
+
+=== 6. Later: ChatGPT
+
+Make a second door in the same way, with its own name, address and folder. It gets the next port, 18101:
+
+[source,bash]
+----
+mkdir -p ~/for-chatgpt
+doors new chatgpt https://chatgpt.example.net ~/for-chatgpt chatgpt
+doors on chatgpt
+----
+
+Add a second route in the same tunnel, to `http://localhost:18101`. For another AI, give its web host in place of the last
+word: the site that a sign-in should return to.
+
+== Every day
+
+[cols="2,3"]
+|===
+| `doors off` | Close everything, tunnel included. Nothing comes back by itself, not even after a restart.
+| `doors on claude` and `doors tunnel on` | Open again.
+| `doors off claude` | Close one door. The others stay as they are.
+| `doors forget claude` | Cancel all access through that door and make a new key.
+| `doors status` | What is on, and why a door closed itself.
+| `doors log claude` | Time, tool, paths, and the first word of a command. Never contents.
+|===
+
+To allow writing or commands, edit `~/.doors/claude/claude.conf` (`write=yes`, `commands=yes`), then turn the door off and on.
+
+== What protects you
+
+* *No key, no entry.* Every door has its own key and its own sign-ins. A key for one door is refused at another.
+* *A sign-in goes only to the AI the door is for.* A stranger who registers an app of their own cannot have it sent elsewhere.
+* *Nothing listens beyond this computer.* Only the tunnel reaches out, and it has its own switch.
+* *A sandbox holds only the named folder.* Links and `..` lead nowhere. Commands have no network.
+* *Secret files are refused.* This covers `.env`, `.ssh`, `.config`, key files, browser profiles and password stores; `door-inner.sh` has the list. They are covered over when the door opens.
+* *A new secret file closes the door.* The folder is checked again before every request, so a secret file that turns up later is not given out, whatever name or link is used. The door then closes within a few seconds, and `doors status` says why. Turn it on again, and the file is covered.
+
+== What it does not do
+
+* Secret files are known by name. A password inside `notes.txt` is not protected, so choose the folder with care.
+* Other programs running inside `dc-sandbox` can reach the sign-in page behind a door directly. They still need the key. Run nothing else in there.
+* With commands on, an AI could read a brand-new secret file in the seconds before the door closes. Treat everything in that folder as readable by that AI.
+* A command is limited to 512 processes, 1 GiB in one file and 256 MiB of scratch space. Total memory and disk are not limited.
+* If Claude cannot connect although the page in step 4 answers 401, look in Cloudflare under *Security* for a rule that blocks bots or AI crawlers on that address.
+* Whatever an AI reads goes to that AI's company, through Cloudflare. Cloudflare can see it too.
+* An AI can be misled by text in a file it reads. Keep writing and commands off unless you need them.
+
+== Tried, not shipped: the same thing in a container
+
+On 24 December 2026 the doors also ran inside one Wolfi container, on rootless Podman 4.9 with runc. All 97 tests there were then passed, with every
+capability dropped, `no-new-privileges`, a read-only image, no network and Podman's normal system-call filter. One setting had to
+be loosened, `--security-opt unmask=ALL`, because the inner sandbox mounts its own `/proc`.
+
+* Wolfi packages used: `bash coreutils findutils sed grep gawk bubblewrap nginx-mainline jq curl openssl procps diffutils libatomic
+  libstdc++ util-linux-misc setpriv ca-certificates-bundle`. Wolfi has no `cloudflared` package, so the tunnel needs its own container.
+* With gVisor as the runtime, the inner sandbox worked with nothing loosened. The full test run was too slow for its time limit: 91
+  passed and 2 failed before it was cut off. Both failures were in tests that wait a fixed time.
+* A container would also hide the sign-in page behind a door from other programs in `dc-sandbox`.
+* Not tested: a limit on total memory, the tunnel in its own container, and Podman inside `dc-sandbox`, which runs without systemd.

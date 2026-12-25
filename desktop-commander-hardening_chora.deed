@@ -13,10 +13,10 @@
     :code "MPL-2.0"
     :prose "CC-BY-SA-4.0")
   (status
-    :maturity "proposed: pre-release"
-    :tested-pin "0.3.3"
+    :maturity "proposed: 1.0.0"
+    :tested-pin "0.3.6"
     :current-pin "0.3.6"
-    :acceptance-rerun-owed true)
+    :acceptance-rerun-owed false)
   (claims
     :safe-claim "Windows-native route"
     :credits ["upstream Desktop Commander Docker mode"

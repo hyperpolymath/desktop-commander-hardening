@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Changelog
+
+== 1.0.0 (unreleased)
+
+First version with a full test run on real WSL behind its claims.
+
+=== If you already have a `dc-sandbox`
+
+Run `.\windows\New-DcSandbox.ps1` again, with `-Doors` if you use the doors. Until you do:
+
+* it still installs Desktop Commander 0.3.3: the bump to 0.3.6 had only reached the Windows launcher;
+* the agent in it can reach the folder that WSL shares between all distros, and WSLg's display and clipboard.
+
+=== Security
+
+* The folder that WSL shares between all distros (`/mnt/wsl`) and WSLg's display and sound are closed to the agent, and
+  unmounted in the sandbox at every start. Before, the agent could reach what other distros leave there. On the test
+  computer that was the socket that controls Podman's machine.
+* Applying the setup again no longer lets a taken-over agent get its own code run as root, or be handed a system folder.
+  Root used to run the setup files from a folder the agent can write, and made the agent's work folder in a way that
+  follows a link left in its place. Now root takes its own copy, the script compares that copy by SHA-256 with what it
+  sent, and the agent makes its own folder. Stopping the distro first is no longer the only protection.
+* The sandboxed agent installs from the kit's own lockfile, owned by root. Before, its dependencies were resolved afresh.
+* The boundary test finds a Windows drive at `/mnt/<letter>` whatever filesystem type it reports.
+* Behind a door, a folder named `.config` is refused and covered over, like `.ssh`.
+* The audit looks for WSL secrets as root, because `wsl -u root` asks for no password, and its report says so.
+
+=== Fixed
+
+* Windows PowerShell 5.1: the launcher no longer stops the agent at its first line on stderr, and its log is readable.
+* The audit's `-Json` output stays valid when a WSL distro is missing. A running remote agent is now a warning.
+
+=== Removed
+
+* The lockfile of Desktop Commander 0.3.3. Nothing used it, and GitHub reported its advisories as the kit's.
+  `tests/pins.mjs` now fails while a lockfile for another version is kept.
+
+=== Added
+
+* Doors: a free way for web AIs to use one folder (`gateway/`, `docs/DOORS.adoc`). `New-DcSandbox.ps1 -Doors` installs them.
+* `tests/`: acceptance on real WSL with a receipt, Windows scripts, pins and advisories, MCP contract, the doors and the
+  unmounting in a container; and a CI workflow.
+* `docs/UPGRADING.adoc`, and the review behind the security changes, `docs/ADVERSARIAL-REVIEW-2026-12-25.adoc`.
