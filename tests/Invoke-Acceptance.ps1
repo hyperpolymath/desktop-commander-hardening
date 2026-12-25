@@ -79,7 +79,7 @@ try {
     if (-not $ok) { ($out -split "`n") -match '^FAIL' }
 
     # Negative control: undo what the sandbox is for, and the boundary test has to notice.
-    $null = In-Distro root @('sed', '-i', 's/=false/=true/', '/etc/wsl.conf')
+    $null = In-Distro root @('sed', '-i', '/^systemd/!s/=false/=true/', '/etc/wsl.conf')
     & wsl.exe --terminate $name | Out-Null
     $out = In-Distro dcagent $verify
     $code = $LASTEXITCODE

@@ -18,7 +18,7 @@ toc::[]
 | Local AIs on this computer | Need no door. They can start Desktop Commander or boj-server directly, free. Coordination between local AIs (`coord_*`) can never be given a door.
 |===
 
-Not tested at all: a real Cloudflare Tunnel, and Windows' own WSL. The tests ran on clean Debian 13, the system the sandbox uses, prepared by this kit's own `setup-sandbox.sh`.
+Not tested at all: a real Cloudflare Tunnel. The tests ran inside a `dc-sandbox` on Windows' own WSL, and on clean Debian 13 in a container.
 
 == Set it up
 
@@ -31,9 +31,13 @@ In PowerShell, in your copy of this repository:
 
 [source,powershell]
 ----
-wsl -d dc-sandbox --exec mkdir -p /tmp/doors
+wsl --terminate dc-sandbox
+wsl -d dc-sandbox --exec rm -rf /tmp/doors
+wsl -d dc-sandbox --exec mkdir /tmp/doors
 copy gateway\*.sh, windows\locks\0.3.6\package-lock.json \\wsl.localhost\dc-sandbox\tmp\doors
 ----
+
+The first line stops everything in the sandbox. Step 2 runs these files as its administrator, so no AI may be running in there to change them.
 
 It worked if:: `wsl -d dc-sandbox --exec ls /tmp/doors` lists `install.sh`.
 If it says there is no such distribution:: run `windows\New-DcSandbox.ps1` first.

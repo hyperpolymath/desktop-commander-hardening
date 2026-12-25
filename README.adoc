@@ -43,7 +43,7 @@ The agent can also change its own config with `set_config_value`.
 
 | Isolation
 | `windows/New-DcSandbox.ps1` + `sandbox/*.sh`
-| Creates a separate WSL distro with an unprivileged agent user, no `sudo`, *Windows interop off and Windows drives unmounted*, and the official Node.js LTS build pinned by SHA-256, then runs an acceptance test as that user. Re-running it re-applies the setup.
+| Creates a separate WSL distro with an unprivileged agent user, no `sudo`, *Windows interop off and Windows drives unmounted*, the official Node.js LTS build pinned by SHA-256, and a root-owned copy of the frozen lockfile that the agent is installed from, then runs an acceptance test as that user. Re-running it re-applies the setup.
 | The agent's terminal reaching Windows files, Google Drive or other synced folders, your everyday distro, browser profiles and backup keys
 
 | Acceptance test
@@ -79,9 +79,8 @@ so the test tries to run a Windows program instead.
 .\windows\Start-DesktopCommander.ps1                # every time after
 ----
 +
-Use an even-numbered LTS Node (Desktop Commander 0.3.6 needs 22.12 or newer). To upgrade, read the
-release notes, get the new hash with `npm view @wonderwhy-er/desktop-commander@<version> dist.integrity`,
-and pass `-Version` and `-Integrity`. The first start of a fresh install asks you to pair it with your
+Use an even-numbered LTS Node (Desktop Commander 0.3.6 needs 22.12 or newer). To move the whole kit to another
+version, follow link:docs/UPGRADING.adoc[docs/UPGRADING.adoc]. The first start of a fresh install asks you to pair it with your
 account in the browser; compare the codes.
 
 . *Build the sandbox*:
@@ -91,7 +90,11 @@ account in the browser; compare the codes.
 .\windows\New-DcSandbox.ps1
 ----
 +
-It must end with `RESULT: all boundary checks passed`. Undo with `wsl --unregister dc-sandbox`.
+It must end with `RESULT: all boundary checks passed`. Undo with `wsl --unregister dc-sandbox`, which also
+deletes everything inside it.
++
+Run it again after updating this kit: that is how a new pin reaches the sandbox. It stops the distro first, so finish what
+the agent is doing. Your files in it stay.
 
 . *Switch over*:
 ** Inside the sandbox, clone only the repositories the agent should work on into `~/work`,
@@ -163,32 +166,28 @@ home directory, cloud-sync folders or backup locations, and retire any host-side
 
 == Status
 
-Tested on Windows 11 with WSL 3.0.5, Debian 13 and Desktop Commander 0.3.3 (Node 26.13.1 LTS
-in the sandbox). The pin has since been bumped to 0.3.6; the acceptance test has
-*not* yet been re-run against 0.3.6, so 0.3.6 is pinned but not yet acceptance-tested
-(re-run owed before any release claim):
+Version 1.0.0. Tested on Windows 11 with WSL 3.0.5, Debian 13 and Desktop Commander 0.3.6 (Node 26.13.1 LTS in
+the sandbox). The full run on real WSL is `tests/Invoke-Acceptance.ps1`, and its latest result, with the commit it ran
+on, is in link:docs/receipts/acceptance.json[docs/receipts/acceptance.json]. In a throwaway distro it:
 
-* Sandbox creation, re-application and the acceptance test: all checks pass (re-verified 2026-12-15).
-* Negative test: the acceptance test fails, as it should, in an ordinary distro.
-* Interop: a Windows program runs from the ordinary distro but not from the sandbox.
-* Pinned install, on Windows and in the sandbox, including the second-start pin check, under
-  Windows PowerShell 5.1.
-* `-PrintLocalConfig` prints a valid client entry. A client actually starting that local agent
-  has not been tested.
-* The sandboxed server answers an MCP `initialize` request.
-* Scripts: `shellcheck -S warning` clean; PowerShell scripts parse without errors and their
-  comment-based help is recognised.
+* builds the sandbox and passes the boundary test;
+* installs the pinned agent from the frozen lockfile, and checks that it answers as an MCP server;
+* refuses a lockfile that is not the pin;
+* installs the doors and runs every break-in attempt in `gateway/test-doors.sh`;
+* turns interop and drives back on, and checks that the boundary test then *fails* and the agent does not start;
+* re-applies the setup and passes again.
 
-Pairing a sandboxed agent with the hosted relay depends on your account and is not
-covered by these tests.
+`tests/Test-Windows.ps1` checks the Windows scripts under both Windows PowerShell 5.1 and PowerShell 7.
+What each test covers, and what CI runs, is in link:docs/TESTING-TAXONOMY.adoc[docs/TESTING-TAXONOMY.adoc].
+
+Not tested: pairing with the hosted relay (it needs your account), a real AI client starting the local-only agent, a real
+Cloudflare Tunnel, and any real web AI at a door.
 
 == Carried upstream advisories
 
-The pinned Desktop Commander 0.3.6 dependency tree carries npm advisories with no
-fix available at pin time: 4 high and 6 moderate (recorded in the pin-bump PR).
-They are not overridden or hidden by this kit; the sandbox boundary is the
-mitigation, and the pin should be re-audited at every bump. Counts only are
-stated here; see `windows/locks/0.3.6/` for the frozen tree.
+On 25 December 2026 npm reported 4 high and 1 moderate advisory against the pinned Desktop Commander 0.3.6 tree, none
+with a fix available. They are listed in `tests/advisories.json`. They are not overridden or hidden by this kit; the
+sandbox boundary is the mitigation. `node tests/pins.mjs --advisories` fails when a new one appears.
 
 == Licence
 

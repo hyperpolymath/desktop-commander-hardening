@@ -34,9 +34,9 @@ mkdir "$tmp/dc"; cp "$lock" "$tmp/dc/package-lock.json"
 printf '{"name":"desktop-commander-pinned","version":"0.0.0","private":true,"dependencies":{"@wonderwhy-er/desktop-commander":"%s"}}\n' "$DC" > "$tmp/dc/package.json"
 (cd "$tmp/dc" && HOME=$tmp "$node/bin/npm" ci --ignore-scripts --no-audit --no-fund)
 install -d -m 755 "$lib" "$lib/bin"; rm -rf "$lib/dc" "$lib/node"
-install -m 755 "$tmp/bin/mcp-auth-proxy" "$lib/bin/"; cp -r "$tmp/dc" "$lib/dc"; 
+install -m 755 "$tmp/bin/mcp-auth-proxy" "$lib/bin/"; cp -R "$tmp/dc" "$lib/dc"; 
 # Debian's own Node lives in /usr, which the sandbox already sees; anything else is copied in.
-if [ "$node" = /usr ]; then install -d "$lib/node/bin"; ln -s /usr/bin/node "$lib/node/bin/node"; else cp -r "$node" "$lib/node"; fi
+if [ "$node" = /usr ]; then install -d "$lib/node/bin"; ln -s /usr/bin/node "$lib/node/bin/node"; else cp -R "$node" "$lib/node"; fi
 install -m 755 "$here"/{doors,door-outer,door-inner,front,test-doors,test-signin}.sh "$lib/"
 chown -R root:root "$lib"; chmod -R u=rwX,go=rX "$lib"
 [ "$lib" != /opt/doors ] || ln -sf "$lib/doors.sh" /usr/local/bin/doors

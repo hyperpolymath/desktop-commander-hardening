@@ -61,7 +61,7 @@ for f in verify-sandbox.sh start-dc.sh; do
     install -o root -g root -m 755 "$HERE/$f" "/usr/local/lib/dc-sandbox/$f"
 done
 rm -rf /usr/local/lib/dc-sandbox/locks
-cp -r "$HERE/locks" /usr/local/lib/dc-sandbox/locks
+cp -R "$HERE/locks" /usr/local/lib/dc-sandbox/locks
 chown -R root:root /usr/local/lib/dc-sandbox/locks
 chmod -R u=rwX,go=rX /usr/local/lib/dc-sandbox/locks
 # A harmless Windows program (whoami.exe, copied from this PC by New-DcSandbox.ps1)

@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Changelog
+
+== 1.0.0 (unreleased)
+
+First version with a full test run on real WSL behind its claims.
+
+=== If you already have a `dc-sandbox`
+
+Run `.\windows\New-DcSandbox.ps1` again. The sandbox was still installing Desktop Commander 0.3.3: the bump to 0.3.6 had
+only reached the Windows launcher.
+
+=== Security
+
+* The sandboxed agent installs from the kit's own lockfile, owned by root. Before, its dependencies were resolved afresh.
+* Re-applying the setup stops the distro first. Before, an agent still running could swap a script that root was about to run.
+* The boundary test notices Windows drives mounted as `virtiofs`, not only `9p`.
+
+=== Fixed
+
+* Windows PowerShell 5.1: the launcher no longer stops the agent at its first line on stderr, and its log is readable.
+* The audit's `-Json` output stays valid when a WSL distro is missing. A running remote agent is now a warning.
+
+=== Added
+
+* Doors: a free way for web AIs to use one folder (`gateway/`, `docs/DOORS.adoc`).
+* `tests/`: acceptance on real WSL with a receipt, Windows scripts, pins and advisories, MCP contract; and a CI workflow.
+* `docs/UPGRADING.adoc`.
