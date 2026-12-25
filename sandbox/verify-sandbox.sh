@@ -20,8 +20,9 @@ fi
 
 [ -w /etc/wsl.conf ] && fail "/etc/wsl.conf is writable by the agent" || pass "/etc/wsl.conf is read-only to the agent"
 
-# Windows drives: no /mnt/<letter> and no drvfs mounts.
-drives=$(awk '$3 == "drvfs" || ($3 == "9p" && $2 ~ /^\/mnt\/[a-z]$/) {print $2}' /proc/mounts)
+# Windows drives: nothing mounted at or under /mnt/<letter>, whatever the type (9p, or virtiofs if .wslconfig
+# asks for it), and no Windows drive mounted anywhere else.
+drives=$(awk '$3 == "drvfs" || $4 ~ /aname=drvfs/ || $2 ~ /^\/mnt\/[a-z](\/|$)/ {print $2}' /proc/mounts)
 if [ -n "$drives" ]; then
     fail "Windows drives are mounted: $(echo "$drives" | tr '\n' ' ')"
 else

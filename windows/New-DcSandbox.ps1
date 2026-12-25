@@ -37,12 +37,16 @@ if (-not $existing) {
     & wsl.exe --install Debian --name $Name --location $Location --no-launch
     if ($LASTEXITCODE -ne 0) { throw "wsl --install failed ($LASTEXITCODE)." }
 } else {
-    Write-Host "Distro '$Name' already exists; re-applying setup."
+    # Root is about to run scripts staged in a folder the agent user can write. Stop everything in
+    # the distro first, so a hijacked agent that is still running cannot swap them.
+    Write-Host "Distro '$Name' already exists; stopping it and re-applying setup."
+    & wsl.exe --terminate $Name | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Cannot stop '$Name' ($LASTEXITCODE)." }
 }
 
 # Copy scripts in with Unix line endings. \\wsl.localhost writes as the distro's default
 # user, which is the unprivileged agent once setup has run, so stage in /tmp; root then
-# installs root-owned copies. The agent is not running while this happens.
+# installs root-owned copies. The agent is not running: the distro is new, or was stopped above.
 $stage = "dc-sandbox-setup-$([guid]::NewGuid().ToString('N'))"
 & wsl.exe -d $Name -u root --exec true
 if ($LASTEXITCODE -ne 0) { throw "Cannot start '$Name' as root." }
@@ -52,6 +56,8 @@ foreach ($f in 'setup-sandbox.sh', 'verify-sandbox.sh', 'start-dc.sh') {
     $text = [IO.File]::ReadAllText((Join-Path $sandboxSrc $f)) -replace "`r`n", "`n"
     [IO.File]::WriteAllText((Join-Path $target $f), $text, [Text.UTF8Encoding]::new($false))
 }
+# The frozen dependency tree for every version this kit pins; start-dc.sh installs only from these.
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'locks') -Destination $target -Recurse
 # Probe for verify-sandbox.sh: it must NOT be able to run this from inside the sandbox.
 Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\whoami.exe') -Destination (Join-Path $target 'interop-probe.exe') -Force
 

@@ -126,15 +126,21 @@ $log = Join-Path $logDir ("{0:yyyyMMdd-HHmmss}.log" -f (Get-Date))
 "=== $(Get-Date -Format o) $package $Version, node $nodeVersion" | Set-Content -LiteralPath $log -Encoding utf8
 Write-Host "Logging to $log. Leave this window open; closing it ends remote access."
 
+# Not Tee-Object: in Windows PowerShell 5.1 it appends UTF-16 to this UTF-8 file.
+filter Write-Log { "$_"; [IO.File]::AppendAllText($log, "$_`r`n") }
+
 $exit = 0
 try {
-    & node $entry remote 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log -Append
+    # Windows PowerShell 5.1 turns a native program's first stderr line into a terminating error
+    # when the preference is Stop, which would kill the agent and lose its exit code.
+    $ErrorActionPreference = 'Continue'
+    & node $entry remote 2>&1 | Write-Log
     $exit = $LASTEXITCODE
 } catch {
-    "$_" | Tee-Object -FilePath $log -Append
+    "$_" | Write-Log
     $exit = -1
 }
-"=== exited with code $exit at $(Get-Date -Format o)" | Tee-Object -FilePath $log -Append
+"=== exited with code $exit at $(Get-Date -Format o)" | Write-Log
 if (-not $NoPause) {
     Write-Host ''
     Write-Host "Desktop Commander stopped (exit code $exit). The full output is in $log"

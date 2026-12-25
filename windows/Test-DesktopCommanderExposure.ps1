@@ -61,7 +61,7 @@ if ($dcProcs.Count -eq 0) {
 }
 foreach ($p in $dcProcs) {
     $mode = if ($p.CommandLine -match '\sremote(\s|$)') { 'remote (reachable from the hosted relay)' } else { 'local stdio' }
-    Add-Row INFO 'process' "PID $($p.ProcessId): $mode"
+    Add-Row $(if ($mode -like 'remote*') { 'WARN' } else { 'INFO' }) 'process' "PID $($p.ProcessId): $mode"
     $viaNpx = $p.CommandLine -match 'npx-cli\.js|npx\.cmd|\bnpx\b'
     $pinned = $p.CommandLine -match 'desktop-commander@\d'
     if ($viaNpx -and -not $pinned) {
@@ -113,7 +113,7 @@ foreach ($name in $candidates.Keys) {
 }
 foreach ($b in $BackupPath) {
     if (Test-Path -LiteralPath $b) {
-        Add-Row FAIL 'backups' "Backup folder $b is writable by the agent's account: a hijacked session could delete it."
+        Add-Row FAIL 'backups' "Backup folder $b is in reach of the agent's account: a hijacked session could delete whatever that account can."
     } else {
         Add-Row INFO 'backups' "Backup folder $b is not currently mounted."
     }
@@ -128,7 +128,11 @@ if ($wslOk) {
     }
     foreach ($entry in $WslSecretPath) {
         $distro, $path = $entry.Split(':', 2)
-        & wsl.exe -d $distro --exec test -e $path 2>$null
+        # wsl.exe reports a missing distro on stdout, which would end up in this script's own output.
+        # Continue: with Stop, Windows PowerShell 5.1 ends the script on any stderr line.
+        $ErrorActionPreference = 'Continue'
+        & wsl.exe -d $distro --exec test -r $path 2>$null | Out-Null
+        $ErrorActionPreference = 'Stop'
         if ($LASTEXITCODE -eq 0) {
             Add-Row FAIL 'secrets' "$path in '$distro' exists and is readable through wsl.exe from the agent's terminal."
         } else {

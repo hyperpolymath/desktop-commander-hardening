@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: MPL-2.0
+# Every job runs a script that also runs by hand; see docs/TESTING-TAXONOMY.adoc. The full test on real WSL
+# (tests/Invoke-Acceptance.ps1) is not here: hosted runners cannot be relied on for WSL2. Its receipt is in docs/receipts.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 5 * * 1'   # new advisories against the pinned tree
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '26' }
+      - name: Shell scripts are clean
+        run: shellcheck -S warning sandbox/*.sh gateway/*.sh tests/*.sh
+      - name: Pins agree, the lockfile is complete, no new advisories
+        run: node tests/pins.mjs --advisories
+      - name: The boundary test fails outside a sandbox
+        run: if sh sandbox/verify-sandbox.sh; then echo "::error::it passed on an ordinary machine"; exit 1; fi
+
+  contract:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '26' }
+      - name: The pinned tree installs and answers as an MCP server
+        shell: bash
+        run: bash tests/contract.sh
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '26' }
+      - name: Windows PowerShell 5.1
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Windows.ps1
+      - name: PowerShell 7
+        shell: cmd
+        run: pwsh -NoProfile -File tests\Test-Windows.ps1
+
+  doors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up the sandbox and the doors on clean Debian, then try to get through
+        run: docker run --rm --privileged -v "$PWD:/kit:ro" docker.io/library/debian:13 bash /kit/tests/doors-in-container.sh
+
+  gate:
+    if: always()
+    needs: [static, contract, windows, doors]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every job passed
+        run: test "$RESULTS" = "success success success success"
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
