@@ -43,12 +43,12 @@ The agent can also change its own config with `set_config_value`.
 
 | Isolation
 | `windows/New-DcSandbox.ps1` + `sandbox/*.sh`
-| Creates a separate WSL distro with an unprivileged agent user, no `sudo`, *Windows interop off and Windows drives unmounted*, the official Node.js LTS build pinned by SHA-256, and a root-owned copy of the frozen lockfile that the agent is installed from, then runs an acceptance test as that user. Re-running it re-applies the setup.
-| The agent's terminal reaching Windows files, Google Drive or other synced folders, your everyday distro, browser profiles and backup keys
+| Creates a separate WSL distro with an unprivileged agent user, no `sudo`, *Windows interop off and Windows drives unmounted*, the official Node.js LTS build pinned by SHA-256, and a root-owned copy of the frozen lockfile that the agent is installed from, then runs an acceptance test as that user. It also closes `/mnt` to the agent and, at every start, unmounts what WSL shares between all distros: the folder `/mnt/wsl` and WSLg's display and sound. Re-running it re-applies the setup. What it sends in for root to run is compared by SHA-256 with root's own copy first, so nothing already inside can change it on the way. With `-Doors` it installs the doors in the same way.
+| The agent's terminal reaching Windows files, Google Drive or other synced folders, your everyday distro, browser profiles and backup keys; what other distros leave in the shared folder (on the test computer, the socket that controls Podman's machine); a taken-over agent getting its own code run as root when the setup is applied again. What "stops" means with one shared kernel is under <<limits>>
 
 | Acceptance test
 | `sandbox/verify-sandbox.sh`
-| Run as the agent user; fails if it finds sudo, drive mounts, Windows programs on `PATH`, interop not disabled in `wsl.conf`, or if it *can actually run a Windows program* (a copy of your own `whoami.exe` placed there by setup). Run in an ordinary distro, it fails; that is the negative test.
+| Run as the agent user; fails if it finds sudo, drive mounts, Windows programs on `PATH`, interop not disabled in `wsl.conf`, `/mnt` open to the agent, anything shared between distros still mounted, or if it *can actually run a Windows program* (a copy of your own `whoami.exe` placed there by setup). Run in an ordinary distro, it fails; that is the negative test. The sandboxed agent is not started until it passes.
 | Pairing an agent into a sandbox that is not really sealed
 
 | Web AIs without the paid relay
@@ -90,11 +90,17 @@ account in the browser; compare the codes.
 .\windows\New-DcSandbox.ps1
 ----
 +
-It must end with `RESULT: all boundary checks passed`. Undo with `wsl --unregister dc-sandbox`, which also
-deletes everything inside it.
+It must say `RESULT: all boundary checks passed`, and then `Sandbox ready`. Undo with `wsl --unregister dc-sandbox`,
+which also deletes everything inside it.
 +
-Run it again after updating this kit: that is how a new pin reaches the sandbox. It stops the distro first, so finish what
-the agent is doing. Your files in it stay.
+Run it again after updating this kit: that is how a new pin, or a new protection, reaches the sandbox. It stops the distro
+first, so finish what the agent is doing. Your files in it stay. If it says that what root received is not what it sent,
+something inside the sandbox changed the files on their way in: do what the message says, and do not pair that sandbox.
++
+The unmounting at every start uses WSL's `[boot] command` setting, which Microsoft documents for Windows 11 and Windows
+Server 2022. Where WSL does not have it, the boundary test fails on that line. WSL keeps its DNS settings in the shared
+folder, so the sandbox takes a copy at each start: if names stop resolving after you change network or VPN, restart
+it with `wsl --terminate dc-sandbox`.
 
 . *Switch over*:
 ** Inside the sandbox, clone only the repositories the agent should work on into `~/work`,
@@ -145,20 +151,27 @@ Keep at least one copy outside the agent's authority:
 After switching to the sandbox, your backup jobs and their passphrase stay in your
 everyday environment, which the sandboxed agent can no longer reach.
 
+[[limits]]
 == What this does not cover
 
-* Network: the sandbox still reaches the internet and may reach services on Windows
-  `localhost`. Keep local services authenticated.
+* Network: every WSL distro shares one network stack with the others, and reaches Windows' `localhost`. The sandbox can
+  use the internet, and anything that Windows or another distro listens on. Keep local services authenticated, and stop
+  the distros you are not using (`wsl --terminate <name>`).
 * The hosted relay and your Desktop Commander account. Use a strong, unique login with
   2-factor authentication.
 * Other AI connectors on the same account (browser, Gmail, Google Drive). Each has its own
   permissions; review them separately.
-* GUI windows: WSLg is shared by all distros, so the agent could open windows on your desktop
-  (it cannot read other windows). Setting `guiApplications=false` in `%USERPROFILE%\.wslconfig`
-  turns WSLg off for every distro. Each distro also sees Windows' GPU drivers read-only at
-  `/usr/lib/wsl/drivers`.
-* WSL itself: all distros share one Linux kernel, so this is a strong practical boundary,
-  not a hypervisor-grade one. For that, run the agent in a full VM.
+* The first moment after the sandbox starts. At every start WSL puts back, in every distro, the folders that all
+  distros share and the display that WSLg gives them. The kit takes them out again a moment later. Until then, `/mnt`
+  being closed keeps the agent out of all of it but one thing, the display socket in `/tmp/.X11-unix`. A program that
+  starts as the agent in that moment can connect to it, and so open windows on your desktop and use the clipboard that
+  WSLg shares with Windows. The agent itself is started only after the boundary test has seen it all gone. To take WSLg
+  away altogether, for every distro, put `guiApplications=false` under `[wsl2]` in `%USERPROFILE%\.wslconfig`.
+* GPU: each distro sees Windows' GPU drivers read-only at `/usr/lib/wsl/drivers`.
+* WSL itself: all distros run in one virtual machine, on one Linux kernel. Everything this kit does is configuration
+  inside that machine, and is tested from inside it. "The agent cannot reach Windows files" means that as an
+  unprivileged user it has no route the tests could find. A flaw in the kernel, or root inside the sandbox, would be
+  such a route. So this is a strong practical boundary, not a hypervisor-grade one. For that, run the agent in a full VM.
 
 Desktop Commander also ships a Docker install mode. It gives a similar boundary if you
 already run Docker or Podman; the same rules apply: mount only working folders, never your
@@ -166,16 +179,24 @@ home directory, cloud-sync folders or backup locations, and retire any host-side
 
 == Status
 
-Version 1.0.0. Tested on Windows 11 with WSL 3.0.5, Debian 13 and Desktop Commander 0.3.6 (Node 26.13.1 LTS in
-the sandbox). The full run on real WSL is `tests/Invoke-Acceptance.ps1`, and its latest result, with the commit it ran
-on, is in link:docs/receipts/acceptance.json[docs/receipts/acceptance.json]. In a throwaway distro it:
+Tested on Windows 11 with WSL 3.0.5, Debian 13 and Desktop Commander 0.3.6 (Node 26.13.1 LTS in the sandbox). The
+full run on real WSL is `tests/Invoke-Acceptance.ps1`, and its latest result, with the commit it ran on, is in
+link:docs/receipts/acceptance.json[docs/receipts/acceptance.json]. In a throwaway distro it:
 
 * builds the sandbox and passes the boundary test;
 * installs the pinned agent from the frozen lockfile, and checks that it answers as an MCP server;
-* refuses a lockfile that is not the pin;
+* checks that what WSL shares between distros is closed and unmounted, then takes each of those two protections away by
+  itself and checks that the boundary test names it;
 * installs the doors and runs every break-in attempt in `gateway/test-doors.sh`;
-* turns interop and drives back on, and checks that the boundary test then *fails* and the agent does not start;
+* turns interop and drives back on and opens `/mnt`, and checks that the boundary test then *fails* with all six
+  complaints and the agent does not start;
+* refuses a lockfile that is not the pin;
+* plays an agent that has been taken over: it leaves a link where the setup used to make a folder as root, and changes
+  the setup's files as they arrive. The setup must refuse, root must run none of it, and `/etc` must stay root's;
 * re-applies the setup and passes again.
+
+`tests/seal-in-container.sh` checks, in a container, that the unmounting empties the shared folders for the sandbox
+and for no other distro.
 
 `tests/Test-Windows.ps1` checks the Windows scripts under both Windows PowerShell 5.1 and PowerShell 7.
 What each test covers, and what CI runs, is in link:docs/TESTING-TAXONOMY.adoc[docs/TESTING-TAXONOMY.adoc].

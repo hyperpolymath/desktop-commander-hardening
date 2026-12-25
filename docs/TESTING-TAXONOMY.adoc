@@ -7,9 +7,11 @@ Declared against the estate 18x14 taxonomy, 2026-12-25. This is a declaration, n
 |===
 | Category | State | Evidence / justification
 | smoke | by hand, with receipt | `sandbox/verify-sandbox.sh`; also runs at every start of the sandboxed agent, which does not start if it fails
-| negative control | by hand, with receipt; CI | `tests/Invoke-Acceptance.ps1` opens the sandbox on purpose and expects four named failures. CI expects the boundary test to fail on an ordinary machine
+| negative control | by hand, with receipt; CI | `tests/Invoke-Acceptance.ps1` opens the sandbox on purpose: each of the two shared-folder protections by itself, then everything at once, and expects the six named failures. `tests/seal-in-container.sh` runs the unmounting without its "private first" step and expects another distro's view to be damaged. CI expects the boundary test to fail on an ordinary machine
 | e2e | by hand, with receipt | `tests/Invoke-Acceptance.ps1` on real WSL. Not in CI: hosted runners cannot be relied on for WSL2
+| e2e (attack on the setup) | by hand, with receipt | In the same run, a stand-in for a taken-over agent leaves a link where root used to make a folder, and changes the setup's files as they arrive. The setup must refuse, root must run none of it, and `/etc` must stay root's. The code before 1.0.0 fails both (`docs/ADVERSARIAL-REVIEW-2026-12-25.adoc`)
 | e2e (doors) | by hand, with receipt; CI | `gateway/test-doors.sh`, on WSL and in a clean Debian 13 container (`tests/doors-in-container.sh`)
+| e2e (unmounting) | by hand; CI | `tests/seal-in-container.sh`, in a privileged Debian 13 container: the shared folders are empty for the sandbox, and whole for everyone else
 | regression | CI | `tests/Test-Windows.ps1` under PowerShell 5.1 and 7; `tests/pins.mjs` for pins that drift apart
 | drift | CI, weekly | `tests/pins.mjs --advisories`
 | contract | CI, and in the acceptance run | `tests/contract.mjs`: MCP `initialize`, and every tool the doors use

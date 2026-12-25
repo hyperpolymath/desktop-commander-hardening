@@ -25,37 +25,24 @@ Not tested at all: a real Cloudflare Tunnel. The tests ran inside a `dc-sandbox`
 You need the `dc-sandbox` from this kit, and a domain that is already on Cloudflare. A door reaches *only* a folder inside
 `dc-sandbox`. It cannot see your Windows drives. Do the steps in order and stop if one does not look right.
 
-=== 1. Copy the files in
+=== 1. Install
 
 In PowerShell, in your copy of this repository:
 
 [source,powershell]
 ----
-wsl --terminate dc-sandbox
-wsl -d dc-sandbox --exec rm -rf /tmp/doors
-wsl -d dc-sandbox --exec mkdir /tmp/doors
-copy gateway\*.sh, windows\locks\0.3.6\package-lock.json \\wsl.localhost\dc-sandbox\tmp\doors
+.\windows\New-DcSandbox.ps1 -Doors
 ----
 
-The first line stops everything in the sandbox. Step 2 runs these files as its administrator, so no AI may be running in there to change them.
+This stops everything in the sandbox, applies its setup again, and then installs the doors. It takes a few minutes and
+turns nothing on. The sandbox's administrator runs the files, so the script first checks that what arrived in there is
+what it sent.
 
-It worked if:: `wsl -d dc-sandbox --exec ls /tmp/doors` lists `install.sh`.
-If it says there is no such distribution:: run `windows\New-DcSandbox.ps1` first.
-Undo:: `wsl -d dc-sandbox --exec rm -r /tmp/doors`
-
-=== 2. Install
-
-[source,powershell]
-----
-wsl -d dc-sandbox -u root --exec bash /tmp/doors/install.sh
-----
-
-This takes a few minutes and turns nothing on.
-
-It worked if:: the last line starts `Installed. Nothing is on.`
+It worked if:: it says `RESULT: all boundary checks passed`, and further down a line that starts `Installed. Nothing is on.`
+If it says that what root received is not what this script sent:: stop here. Something inside the sandbox changed the files, and the message says what to do.
 Undo:: `wsl -d dc-sandbox -u root --exec rm -rf /opt/doors /usr/local/bin/doors`
 
-=== 3. Check it on your computer
+=== 2. Check it on your computer
 
 [source,powershell]
 ----
@@ -66,7 +53,7 @@ With every door off, it tries to break in for about a minute, using a practice f
 
 It worked if:: the last line says `0 failed`. If not, stop here and keep the output.
 
-=== 4. Make a door for Claude
+=== 3. Make a door for Claude
 
 Open the sandbox with `wsl -d dc-sandbox --cd ~`, and *keep this window open* while you use the doors: Windows may stop
 the sandbox soon after its last window closes, which closes the doors too. Put your own domain in place of `example.net`:
@@ -83,7 +70,7 @@ Put files in from Windows at `\\wsl.localhost\dc-sandbox\home\dcagent\for-claude
 It worked if:: it says `claude is on, and refuses callers with no key`.
 Undo:: `doors off claude`, then `rm -r ~/.doors/claude`
 
-=== 5. Connect it to the internet
+=== 4. Connect it to the internet
 
 . In the Cloudflare dashboard, open *Networking > Tunnels* and select *Create a tunnel*. Name it, for example, `titanic`.
 . Choose Debian. Cloudflare shows an install command. *Do not run it*, because it would start the tunnel at every boot. Copy it.
@@ -96,7 +83,7 @@ Undo:: `doors tunnel off`, then delete the route and the tunnel in Cloudflare.
 
 The token is a key: anyone who has it can answer in your address's place. Paste it only there, never into a chat.
 
-=== 6. Add it to Claude
+=== 5. Add it to Claude
 
 . In Claude, open *Customize > Connectors*, choose *Add custom connector*, and enter `https://claude.example.net/mcp`.
 . Choose *Connect*. Your own sign-in page opens, titled _Door: claude_.
@@ -108,7 +95,7 @@ Undo:: remove the connector in Claude, and run `doors forget claude` to cancel i
 
 Only approve a sign-in that you have just started yourself.
 
-=== 7. Later: ChatGPT
+=== 6. Later: ChatGPT
 
 Make a second door in the same way, with its own name, address and folder. It gets the next port, 18101:
 
@@ -142,7 +129,7 @@ To allow writing or commands, edit `~/.doors/claude/claude.conf` (`write=yes`, `
 * *A sign-in goes only to the AI the door is for.* A stranger who registers an app of their own cannot have it sent elsewhere.
 * *Nothing listens beyond this computer.* Only the tunnel reaches out, and it has its own switch.
 * *A sandbox holds only the named folder.* Links and `..` lead nowhere. Commands have no network.
-* *Secret files are refused.* This covers `.env`, `.ssh`, key files, browser profiles and password stores; `door-inner.sh` has the list. They are covered over when the door opens.
+* *Secret files are refused.* This covers `.env`, `.ssh`, `.config`, key files, browser profiles and password stores; `door-inner.sh` has the list. They are covered over when the door opens.
 * *A new secret file closes the door.* The folder is checked again before every request, so a secret file that turns up later is not given out, whatever name or link is used. The door then closes within a few seconds, and `doors status` says why. Turn it on again, and the file is covered.
 
 == What it does not do
@@ -151,13 +138,13 @@ To allow writing or commands, edit `~/.doors/claude/claude.conf` (`write=yes`, `
 * Other programs running inside `dc-sandbox` can reach the sign-in page behind a door directly. They still need the key. Run nothing else in there.
 * With commands on, an AI could read a brand-new secret file in the seconds before the door closes. Treat everything in that folder as readable by that AI.
 * A command is limited to 512 processes, 1 GiB in one file and 256 MiB of scratch space. Total memory and disk are not limited.
-* If Claude cannot connect although the page in step 5 answers 401, look in Cloudflare under *Security* for a rule that blocks bots or AI crawlers on that address.
+* If Claude cannot connect although the page in step 4 answers 401, look in Cloudflare under *Security* for a rule that blocks bots or AI crawlers on that address.
 * Whatever an AI reads goes to that AI's company, through Cloudflare. Cloudflare can see it too.
 * An AI can be misled by text in a file it reads. Keep writing and commands off unless you need them.
 
 == Tried, not shipped: the same thing in a container
 
-On 24 December 2026 the doors also ran inside one Wolfi container, on rootless Podman 4.9 with runc. All 97 tests passed, with every
+On 24 December 2026 the doors also ran inside one Wolfi container, on rootless Podman 4.9 with runc. All 97 tests there were then passed, with every
 capability dropped, `no-new-privileges`, a read-only image, no network and Podman's normal system-call filter. One setting had to
 be loosened, `--security-opt unmask=ALL`, because the inner sandbox mounts its own `/proc`.
 

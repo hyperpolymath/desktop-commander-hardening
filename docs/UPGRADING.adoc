@@ -5,10 +5,10 @@ One version is pinned in several files, and `tests/pins.mjs` fails until they ag
 
 . Read the release notes, then get the hash: `npm view @wonderwhy-er/desktop-commander@<version> dist.integrity`
 . Set the version and hash in `windows/Start-DesktopCommander.ps1` and `sandbox/start-dc.sh`, and the version in
-  `gateway/install.sh` and `docs/DOORS.adoc`.
+  `gateway/install.sh`.
 . Run `.\windows\Start-DesktopCommander.ps1 -InstallOnly`. It saves the new `windows/locks/<version>/package-lock.json`.
 . Run `node tests/pins.mjs --advisories`. Read any new advisory before adding it to `tests/advisories.json`, and update the
   counts in the README.
 . Run `.\tests\Invoke-Acceptance.ps1`. Commit the new receipt with the change.
-. On each computer that uses the kit, run `.\windows\New-DcSandbox.ps1` again. If you use the doors, also repeat steps 1
-  to 3 of `docs/DOORS.adoc`.
+. On each computer that uses the kit, run `.\windows\New-DcSandbox.ps1` again; with `-Doors` if you use the doors, and
+  then step 2 of `docs/DOORS.adoc`.

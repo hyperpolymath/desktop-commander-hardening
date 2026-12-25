@@ -3,8 +3,10 @@
 
 This is a security tool; reports about the boundary it claims are especially
 welcome. In particular: any way for the sandboxed agent to reach Windows files,
-drives, interop, backups or credentials; any way to defeat the pin/integrity
-check; or any claim in the README the scripts do not actually enforce.
+drives, interop, backups, credentials or what other WSL distros share; any way
+for it to get code run as root when the setup is applied again; any way to
+defeat the pin/integrity check; or any claim in the README the scripts do not
+actually enforce.
 
 ## Reporting a vulnerability
 
@@ -23,9 +25,10 @@ what the agent could reach that it should not.
 ## Scope and limits
 
 The README's "What this does not cover" section is part of this policy:
-network/localhost reachability, the hosted relay account, other AI connectors,
-WSLg, and the shared WSL kernel are known limits, not vulnerabilities in this
-kit — unless a report shows the kit claiming otherwise.
+network reachability (Windows' localhost and other WSL distros), the hosted
+relay account, other AI connectors, the display socket in the first moment
+after the sandbox starts, and the shared WSL kernel are known limits, not
+vulnerabilities in this kit — unless a report shows the kit claiming otherwise.
 
 ## Disclosure
 

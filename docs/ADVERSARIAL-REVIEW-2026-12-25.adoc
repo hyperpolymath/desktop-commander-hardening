@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Adversarial review — 2026-12-25
+
+Looked for bad news before 1.0.0, in the code as it was on the `claude/own-gateway` branch, and again in the fixes. Two
+passes: one by the author of the fixes, on real WSL, and one by a separate reviewer who only read.
+
+Every demonstration used a stand-in, in a throwaway distro that was removed afterwards. Nothing in the owner's distros
+was changed. The one check against a real control socket was a status request that changes nothing. This record says
+what was wrong and how it is now tested. It leaves out the steps.
+
+== Findings
+
+[cols="1,1,4,3",options="header"]
+|===
+| # | Severity | Finding | Disposition
+| B1 | high | The sandboxed agent could reach `/mnt/wsl`, the folder that WSL shares between all distros. Other distros leave the sockets that control them there. On the test computer the socket of Podman's machine answered from inside the sandbox. No test looked at this | Fixed. `/mnt` is closed to the agent, which holds from the first moment, and the shared folders are unmounted at every start. Two new boundary checks, each with its own negative control, and a container test that the unmounting reaches no other distro
+| B2 | high | When the setup was applied again, root ran its scripts from a folder that the agent can write. Stopping the distro first does not help against an agent that starts again by itself. On real WSL the old script ran a line that a stand-in had added on the way in, as root, and then reported that all boundary checks passed | Fixed. Root copies the files to a folder only root can reach, the Windows script compares the SHA-256 of that copy with what it sent, and only then is anything run. The acceptance run plays the attack; the old code fails it
+| B3 | high | The setup made the agent's work folder as root with `install -d -o`, which follows a link left at that path. On real WSL the old script handed `/etc` to the agent, and then reported that all boundary checks passed | Fixed. The agent makes its own folder. The acceptance run leaves the link and checks who owns `/etc`; the old code fails it
+| B4 | medium | The doors were installed by the same weak route as B2, through a manual copy to `/tmp/doors` | Fixed. `New-DcSandbox.ps1 -Doors` uses the checked route, and the manual steps are gone from the guide
+| B5 | medium | WSLg gave the sandbox the desktop's display, clipboard and sound. The README said only that the agent could open windows | Fixed but for one case. They are unmounted at every start and lie behind the closed `/mnt`. What is left is the display socket in the first moment after a start, declared in the README with the setting that takes WSLg away
+| B6 | medium | The unmounting runs a moment after the first session can begin: about a tenth of a second on the test computer. Alone, it would have been a claim that is false for that moment | This is why `/mnt` is closed as well. What the two do not cover is declared (B5). The agent itself is started only after the boundary test passes
+| B7 | medium | The sandbox still installed Desktop Commander 0.3.3, with freshly resolved dependencies, while the README named 0.3.6 as the pin | Fixed earlier on this branch. One pin, a root-owned lockfile, `npm ci`; `tests/pins.mjs` fails when they drift
+| B8 | medium | The author's own acceptance script had a false green. "The agent does not start" passed because the lockfile was broken at that point, not because the boundary test had failed | Fixed. The steps are in another order, and that step needs the message `sandbox checks failed; not starting`
+| B9 | low | The names protected behind a door did not include `.config`, where `gh` and other tools keep tokens | Fixed, with two tests
+| B10 | low | The audit looked for WSL secrets as the default user only, while `wsl -u root` reads anything | Fixed. It looks as root, and its report says that root is in reach
+| B11 | low | Under Windows PowerShell 5.1 the launcher stopped the agent at its first line on stderr and wrote an unreadable log; the audit's `-Json` broke when a distro was missing; drive detection looked for one filesystem type | Fixed earlier on this branch. `tests/Test-Windows.ps1` runs in both shells
+| B12 | low | The launcher's first-install check, which refuses a registry hash that is not the pin, had no test. The help check accepted any comment | Fixed. `tests/Test-Windows.ps1` uses a stand-in `npm`, and reads the help as PowerShell does. Each has a negative control
+| B13 | low | The sign-in page's rate limit is counted per value of a header that a caller on the same computer can set | Accepted. The guide makes no rate-limit claim, and a door key is 24 random bytes. Recorded
+| B14 | info | All WSL distros share one network stack. From the sandbox, a port that another distro listens on is in reach; one was, on the test computer | Declared in the README. It cannot be closed from inside one distro
+| B15 | info | A taken-over agent can still make the setup fail when it is applied again, because the files arrive in a folder it owns | Accepted. It cannot make root run its code. The failure is reported, and the message says to rebuild the sandbox
+|===
+
+== Verdict
+
+Before this branch, three findings broke the boundary that the README claimed. B1 did so at once, on any computer where
+another distro leaves a control socket in the shared folder. B2 and B3 did so at the next time the setup was applied,
+for an agent that had already been taken over. All three are fixed, and each fix has a test that the old code fails.
+
+Nothing was found that breaks the boundary as it is now claimed. The separate reviewer found no live break in the
+fixes, and its five points are B4, B9, B12, B13 and the wording of the kernel limit in the README.
+
+Not tested, and so not claimed: the hosted relay, a real AI client, a real Cloudflare Tunnel, any real web AI at a
+door, Windows 10, and any CI run (GitHub has refused to start jobs in this private repository; see
+`docs/TESTING-TAXONOMY.adoc`).
+
+== Theatre table
+
+[cols="2,3,2",options="header"]
+|===
+| Item | Why theatre | Disposition
+| "It stops the distro first" as the protection for files that root then runs | It looked as if the attacker was gone. An agent that starts again by itself is back before root reads the files | Replaced by root's own copy, compared by hash
+| `RESULT: all boundary checks passed` after a setup that had just been subverted | The test looked at the boundary, not at what the setup did on its way there | The acceptance run now looks at who owns `/etc`, and for a mark that root would leave if it ran the added line
+| Unmounting at start as the whole protection for shared folders | True a moment too late | `/mnt` closed as well; the rest declared
+| The pin in the README, with 0.3.3 in the sandbox | It looked pinned and tested | One pin, checked by `tests/pins.mjs`
+| An acceptance step that passed for the wrong reason | It looked like a negative control | The step now needs the right message
+| "(it cannot read other windows)" about WSLg | It left out the clipboard | Replaced by what the display socket gives, and when it is in reach
+| A CI workflow that has never run | It looks like CI | Labelled in `docs/TESTING-TAXONOMY.adoc`: every job is a script that was run by hand, and no job has run on GitHub
+|===
