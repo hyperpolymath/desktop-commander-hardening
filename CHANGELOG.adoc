@@ -31,6 +31,11 @@ Run `.\windows\New-DcSandbox.ps1` again, with `-Doors` if you use the doors. Unt
 * Windows PowerShell 5.1: the launcher no longer stops the agent at its first line on stderr, and its log is readable.
 * The audit's `-Json` output stays valid when a WSL distro is missing. A running remote agent is now a warning.
 
+=== Removed
+
+* The lockfile of Desktop Commander 0.3.3. Nothing used it, and GitHub reported its advisories as the kit's.
+  `tests/pins.mjs` now fails while a lockfile for another version is kept.
+
 === Added
 
 * Doors: a free way for web AIs to use one folder (`gateway/`, `docs/DOORS.adoc`). `New-DcSandbox.ps1 -Doors` installs them.

@@ -28,6 +28,7 @@ what was wrong and how it is now tested. It leaves out the steps.
 | B13 | low | The sign-in page's rate limit is counted per value of a header that a caller on the same computer can set | Accepted. The guide makes no rate-limit claim, and a door key is 24 random bytes. Recorded
 | B14 | info | All WSL distros share one network stack. From the sandbox, a port that another distro listens on is in reach; one was, on the test computer | Declared in the README. It cannot be closed from inside one distro
 | B15 | info | A taken-over agent can still make the setup fail when it is applied again, because the files arrive in a folder it owns | Accepted. It cannot make root run its code. The failure is reported, and the message says to rebuild the sandbox
+| B16 | low | The lockfile of Desktop Commander 0.3.3 was still in the kit. Nothing used it, but GitHub counted its advisories as the kit's: 32 of the 35 it reported, among them the only critical one. The 3 that apply to the pinned tree were hard to see | Removed. `tests/pins.mjs` fails while a lockfile for another version is kept; it failed on the tree before the removal
 |===
 
 == Verdict
@@ -54,5 +55,6 @@ door, Windows 10, and any CI run (GitHub has refused to start jobs in this priva
 | The pin in the README, with 0.3.3 in the sandbox | It looked pinned and tested | One pin, checked by `tests/pins.mjs`
 | An acceptance step that passed for the wrong reason | It looked like a negative control | The step now needs the right message
 | "(it cannot read other windows)" about WSLg | It left out the clipboard | Replaced by what the display socket gives, and when it is in reach
+| 35 advisory alerts on the repository | It looked like the state of the pinned tree. 32 were about a lockfile that nothing used | That lockfile is removed. The ones that apply are in `tests/advisories.json` and counted in the README
 | A CI workflow that has never run | It looks like CI | Labelled in `docs/TESTING-TAXONOMY.adoc`: every job is a script that was run by hand, and no job has run on GitHub
 |===

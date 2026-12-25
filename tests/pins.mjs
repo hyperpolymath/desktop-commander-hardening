@@ -3,7 +3,7 @@
 // the npm registry, with a hash.   node tests/pins.mjs [--advisories]
 // --advisories also asks npm for known advisories (network) and compares them with tests/advisories.json.
 import { execSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -19,6 +19,8 @@ t('sandbox pins the same version', find('sandbox/start-dc.sh', /^VERSION=(\S+)/m
 t('sandbox pins the same hash', find('sandbox/start-dc.sh', /^INTEGRITY=(\S+)/m), integrity);
 t('doors pin the same version', find('gateway/install.sh', /^DC=(\S+)/m), version);
 t('the README says that version was tested', find('README.adoc', /Desktop Commander (\d+\.\d+\.\d+) \(Node/), version);
+// A lockfile left from an older version is used by nothing, and GitHub goes on reporting its advisories.
+t('the only lockfile kept is the one for that version', readdirSync(join(root, 'windows/locks')).join(' '), version);
 const lock = JSON.parse(read(`windows/locks/${version}/package-lock.json`));
 const dc = lock.packages['node_modules/@wonderwhy-er/desktop-commander'];
 t('the lockfile holds the pin', `${dc?.version} ${dc?.integrity}`, `${version} ${integrity}`);
