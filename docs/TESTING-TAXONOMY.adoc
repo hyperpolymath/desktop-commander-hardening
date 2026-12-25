@@ -21,7 +21,8 @@ Declared against the estate 18x14 taxonomy, 2026-12-25. This is a declaration, n
 
 "CI" means the job is in `.github/workflows/ci.yml` and the same script was run by hand. *No CI run has happened yet*:
 since at least 24 December 2026 GitHub has refused to start jobs in this private repository because of a billing limit.
-Public repositories do not use billed minutes.
+It refused again on 25 December, for the pull request that brought in 1.0.0 and for its merge: every job is marked
+failed, and none ran a step. Public repositories do not use billed minutes.
 
 A hosted Windows runner is always elevated. There the launcher checks reduce to one, that an elevated shell is refused,
 and the log says that the others were skipped.
