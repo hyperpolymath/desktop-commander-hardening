@@ -3,6 +3,7 @@
 # Run once as root inside a NEW, dedicated WSL distro (never your everyday one).
 # Creates an unprivileged agent user and turns off the WSL features that let
 # Linux processes reach Windows: interop (running .exe files) and drive mounts.
+# Also takes out, at every start, the folders WSL shares between all distros.
 # Takes effect after `wsl --terminate <distro>`.
 set -eu
 
@@ -53,11 +54,14 @@ passwd -l "$AGENT" >/dev/null
 for group in sudo adm docker wheel; do
     gpasswd -d "$AGENT" "$group" >/dev/null 2>&1 || true
 done
-install -d -o "$AGENT" -g "$AGENT" -m 700 "/home/$AGENT/work"
+# Made by the agent user, not by root: the agent owns its home, so root must not follow what it finds there.
+# (`install -d -o` as root follows a link planted at that path and hands its target to the agent.)
+runuser -u "$AGENT" -- mkdir -p -m 700 "/home/$AGENT/work" ||
+    echo "setup-sandbox: could not make /home/$AGENT/work as $AGENT; look at what is there" >&2
 
 # Root-owned copies the agent cannot edit.
 install -d -o root -g root -m 755 /usr/local/lib/dc-sandbox
-for f in verify-sandbox.sh start-dc.sh; do
+for f in verify-sandbox.sh start-dc.sh seal-shared.sh; do
     install -o root -g root -m 755 "$HERE/$f" "/usr/local/lib/dc-sandbox/$f"
 done
 rm -rf /usr/local/lib/dc-sandbox/locks
@@ -70,10 +74,27 @@ if [ -f "$HERE/interop-probe.exe" ]; then
     install -o root -g root -m 755 "$HERE/interop-probe.exe" /usr/local/lib/dc-sandbox/interop-probe.exe
 fi
 
+# /mnt is where WSL puts Windows drives, and what it shares between all distros: /mnt/wsl, where other distros
+# leave the sockets that control them, and /mnt/wslg, the desktop's sound and display. Closed to everyone but
+# root, none of it is in the agent's reach at any moment. seal-shared.sh also unmounts it at every start.
+chown root:root /mnt
+chmod 700 /mnt
+# WSL's DNS settings are in there too, behind a link. Keep them as an ordinary file instead; seal-shared.sh
+# brings it up to date at each start.
+if [ -L /etc/resolv.conf ] && [ -s /etc/resolv.conf ]; then
+    cat /etc/resolv.conf > /etc/resolv.conf.new
+    chmod 644 /etc/resolv.conf.new
+    mv -f /etc/resolv.conf.new /etc/resolv.conf
+fi
+
 cat > /etc/wsl.conf <<EOF
-# Desktop Commander sandbox: no Windows interop, no Windows drives.
+# Desktop Commander sandbox: no Windows interop, no Windows drives, nothing shared with other distros.
 [boot]
 systemd=false
+command=/usr/local/lib/dc-sandbox/seal-shared.sh
+
+[network]
+generateResolvConf=false
 
 [user]
 default=$AGENT

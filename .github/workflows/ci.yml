@@ -74,13 +74,22 @@ jobs:
       - name: Set up the sandbox and the doors on clean Debian, then try to get through
         run: docker run --rm --privileged -v "$PWD:/kit:ro" docker.io/library/debian:13 bash /kit/tests/doors-in-container.sh
 
+  seal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Unmounting what distros share empties it for the sandbox, and for nobody else
+        run: docker run --rm --privileged -v "$PWD:/kit:ro" docker.io/library/debian:13 sh /kit/tests/seal-in-container.sh
+
   gate:
     if: always()
-    needs: [static, contract, windows, doors]
+    needs: [static, contract, windows, doors, seal]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Every job passed
-        run: test "$RESULTS" = "success success success success"
+        run: test "$RESULTS" = "success success success success success"
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}

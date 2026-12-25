@@ -8,7 +8,7 @@
 set -euo pipefail
 # Key stores, browser profiles and secret files, in any mix of capitals. This one list is used three times: to cover
 # them over in the sandbox, to refuse a call that names one, and to notice a new one (door-inner.sh --list FOLDER).
-DIRS=(.ssh .gnupg .aws .azure .kube .docker .password-store .mozilla gcloud 'User Data' Firefox keyrings .doors)
+DIRS=(.ssh .gnupg .aws .azure .kube .docker .config .password-store .mozilla gcloud 'User Data' Firefox keyrings .doors)
 FILES=(.env '.env.*' .netrc .git-credentials .npmrc .pypirc '*.kdbx' '*.pem' '*.key' '*.pfx' '*.p12' '*.ppk' 'id_rsa*' 'id_ed25519*' 'id_ecdsa*')
 any() { local o=(); for x; do o+=(-o -iname "$x"); done; printf '%s\0' "${o[@]:1}"; }
 protected() { local a b; mapfile -d '' -t a < <(any "${DIRS[@]}"); mapfile -d '' -t b < <(any "${FILES[@]}")

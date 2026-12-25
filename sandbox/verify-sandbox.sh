@@ -20,15 +20,15 @@ fi
 
 [ -w /etc/wsl.conf ] && fail "/etc/wsl.conf is writable by the agent" || pass "/etc/wsl.conf is read-only to the agent"
 
-# Windows drives: nothing mounted at or under /mnt/<letter>, whatever the type (9p, or virtiofs if .wslconfig
-# asks for it), and no Windows drive mounted anywhere else.
+# Windows drives: nothing mounted at or under /mnt/<letter>, whatever filesystem type it reports, and no
+# Windows drive mounted anywhere else.
 drives=$(awk '$3 == "drvfs" || $4 ~ /aname=drvfs/ || $2 ~ /^\/mnt\/[a-z](\/|$)/ {print $2}' /proc/mounts)
 if [ -n "$drives" ]; then
     fail "Windows drives are mounted: $(echo "$drives" | tr '\n' ' ')"
 else
     pass "no Windows drives are mounted"
 fi
-for d in /mnt/c /mnt/g; do
+for d in /mnt/?; do
     [ -e "$d/Windows" ] || [ -e "$d/Users" ] && fail "$d exposes Windows files"
 done
 
@@ -58,10 +58,25 @@ else
     pass "no Windows executables on PATH"
 fi
 
-# Other distros' files are not mounted here.
-wsl_entries=$(ls -A /mnt/wsl 2>/dev/null | tr '\n' ' ')
-if [ -n "$wsl_entries" ]; then
-    info "/mnt/wsl is non-empty (shared scratch tmpfs between distros): $wsl_entries"
+# What WSL shares between every distro: the scratch folder /mnt/wsl, where other distros leave the sockets that
+# control them (Podman machine and Docker Desktop do), and WSLg's display, clipboard and sound. Two layers.
+# /mnt is closed to everyone but root, which holds from the first moment.
+if [ -x /mnt ] || [ -r /mnt ]; then
+    fail "/mnt is open to the agent: what other distros share there is in reach"
+else
+    pass "/mnt is closed to the agent"
+fi
+# And seal-shared.sh unmounts them when this distro starts. That can take a moment, so wait before judging.
+shared() {
+    awk '$5 ~ /^\/mnt\/wslg?(\/|$)/ || $5 ~ /^\/tmp\/\.X11-unix(\/|$)/ {print $5}' /proc/self/mountinfo | sort -u | tr '\n' ' '
+}
+i=0
+while [ -n "$(shared)" ] && [ "$i" -lt 20 ]; do sleep 0.5; i=$((i + 1)); done
+left=$(shared)
+if [ -n "$left" ]; then
+    fail "folders shared with other distros and the desktop are mounted: $left"
+else
+    pass "nothing shared with other distros or the desktop is mounted"
 fi
 
 # Secrets that belong outside the sandbox.
@@ -69,7 +84,7 @@ for p in "$HOME/.ssh/id_ed25519" "$HOME/.ssh/id_rsa" "$HOME/.git-credentials" "$
     [ -e "$p" ] && info "$p exists: make sure it is a narrowly scoped, sandbox-only credential"
 done
 
-info "network: the sandbox can still reach the internet and may reach services listening on Windows localhost; keep sensitive local services authenticated"
+info "network: the sandbox can still reach the internet, and services listening on localhost in Windows or in another WSL distro; keep those authenticated"
 
 if [ "$fails" -eq 0 ]; then
     echo "RESULT: all boundary checks passed"

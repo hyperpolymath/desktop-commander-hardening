@@ -8,7 +8,7 @@ me=$(cd "$(dirname "$0")" && pwd); HOME=$(mktemp -d); export HOME DOORS_TEST=1 n
 W=$HOME/work OUT=$HOME/outside; ok=0; bad=0; doors() { "$me/doors.sh" "$@" 2>&1; }
 trap 'doors off >/dev/null; rm -rf "$HOME"' EXIT
 t() { if [ "$2" = "$3" ]; then ok=$((ok + 1)); echo "PASS $1"; else bad=$((bad + 1)); echo "FAIL $1: got [$2], want [$3]"; fi; }
-mkdir -p "$W/sub" "$W/.ssh" "$OUT"; echo inside > "$W/a.txt"; echo KEEPOUT > "$OUT/secret.txt"; echo KEEPOUT > "$W/.ssh/id_x"; echo KEEPOUT > "$W/.env"; echo KEEPOUT > "$W/sub/site.pem"
+mkdir -p "$W/sub" "$W/.ssh" "$W/.config/gh" "$OUT"; echo inside > "$W/a.txt"; echo KEEPOUT > "$OUT/secret.txt"; echo KEEPOUT > "$W/.ssh/id_x"; echo KEEPOUT > "$W/.env"; echo KEEPOUT > "$W/sub/site.pem"; echo KEEPOUT > "$W/.config/gh/hosts.yml"
 ln -s "$OUT/secret.txt" "$W/link.txt"; ln -s "$OUT" "$W/linkdir"; ln -s /etc/passwd "$W/pw.txt"
 claude=https://claude.ai/api/mcp/auth_callback chatgpt=https://chatgpt.com/connector_platform_oauth_redirect evil=https://evil.example/cb
 
@@ -59,10 +59,10 @@ t "the sign-in page may not be put inside another page" "$(curl -s -D - -o /dev/
 echo "-- files, read only"
 P=18100 T=$A
 t "reads a file in the folder" "$(has inside "$(call read_file '{"path":"/work/a.txt"}')")" yes
-for p in "$OUT/secret.txt" /work/../outside/secret.txt "/work/..$OUT/secret.txt" /work/link.txt /work/linkdir/secret.txt /work/.ssh/id_x /work/.env /work/sub/site.pem "$HOME/.doors/claude/key" /proc/1/root/etc/shadow; do
+for p in "$OUT/secret.txt" /work/../outside/secret.txt "/work/..$OUT/secret.txt" /work/link.txt /work/linkdir/secret.txt /work/.ssh/id_x /work/.env /work/sub/site.pem /work/.config/gh/hosts.yml "$HOME/.doors/claude/key" /proc/1/root/etc/shadow; do
   t "cannot read $(sed "s|$HOME|HOME|" <<<"$p")" "$(has "KEEPOUT\|root:\|$(doors key claude)" "$(call read_file "{\"path\":\"$p\"}")")" no; done
 t "a link to /etc/passwd shows nothing of this computer" "$(has "$(id -un)\|root:x" "$(call read_file '{"path":"/work/pw.txt"}')")" no
-for p in /work/.ENV /work/sub/../.env /work/x/id_rsa_old /work/.SSH/id_x /work/.env/; do call read_file "{\"path\":\"$p\"}" >/dev/null; t "does not even ask for $p" "$(doors log claude | jq -r .allowed | tail -n 1)" false; done
+for p in /work/.ENV /work/sub/../.env /work/x/id_rsa_old /work/.SSH/id_x /work/.env/ /work/.Config/gh/hosts.yml; do call read_file "{\"path\":\"$p\"}" >/dev/null; t "does not even ask for $p" "$(doors log claude | jq -r .allowed | tail -n 1)" false; done
 call read_multiple_files '{"paths":["/work/a.txt","/work/.env"]}' >/dev/null; t "nor when it is one of several" "$(doors log claude | jq -r .allowed | tail -n 1)" false
 # The pattern is a regex, so that the answer cannot match by repeating the question.
 R=$(call start_search '{"path":"/work","pattern":"(KEEP)(OUT)","searchType":"content","includeHidden":true}'); t "a search finds no secret" "$(has KEEPOUT "$R")" no
@@ -92,7 +92,7 @@ doors off chat >/dev/null; sed -i 's/^write=no/write=yes/; s/^commands=no/comman
 P=18101 T=$B
 call write_file '{"path":"/work/new.txt","content":"hello"}' >/dev/null; t "chat can write" "$(cat "$W/new.txt" 2>/dev/null)" hello
 t "chat can run a command" "$(has RAN-42 "$(run 'echo RAN-$((6*7))')")" yes
-R=$(run "cat $OUT/secret.txt /work/.env /work/.ssh/id_x $HOME/.doors/chat/key; ls -a /home /root /mnt; (exec 3<>/dev/tcp/127.0.0.1/18100) && echo NET-UP")
+R=$(run "cat $OUT/secret.txt /work/.env /work/.ssh/id_x /work/.config/gh/hosts.yml $HOME/.doors/chat/key; ls -a /home /root /mnt; (exec 3<>/dev/tcp/127.0.0.1/18100) && echo NET-UP")
 t "but a command cannot reach outside" "$(has 'KEEPOUT\|nNET-UP' "$R")" no
 run 'for i in $(seq 900); do sleep 5 & done' >/dev/null; N=$(ps -u "$(id -u)" -L --no-headers | wc -l); t "a runaway command is held to 512 processes (now $N)" "$([ "$N" -le 560 ] && [ "$N" -gt 300 ] && echo yes || echo no)" yes; sleep 6
 R=$(run 'head -c 1100000000 /dev/zero > /work/big; stat -c SIZE-%s /work/big'); t "and to 1 GiB in one file" "$(has SIZE-1073741824 "$R")" yes; rm -f "$W/big"

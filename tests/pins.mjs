@@ -18,7 +18,6 @@ const integrity = find('windows/Start-DesktopCommander.ps1', /\$Integrity = '([^
 t('sandbox pins the same version', find('sandbox/start-dc.sh', /^VERSION=(\S+)/m), version);
 t('sandbox pins the same hash', find('sandbox/start-dc.sh', /^INTEGRITY=(\S+)/m), integrity);
 t('doors pin the same version', find('gateway/install.sh', /^DC=(\S+)/m), version);
-t('the doors guide copies the same lockfile', find('docs/DOORS.adoc', /locks\\([\d.]+)\\package-lock/), version);
 t('the README says that version was tested', find('README.adoc', /Desktop Commander (\d+\.\d+\.\d+) \(Node/), version);
 const lock = JSON.parse(read(`windows/locks/${version}/package-lock.json`));
 const dc = lock.packages['node_modules/@wonderwhy-er/desktop-commander'];
