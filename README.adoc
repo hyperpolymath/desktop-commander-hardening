@@ -83,6 +83,11 @@ Use an even-numbered LTS Node (Desktop Commander 0.3.6 needs 22.12 or newer). To
 version, follow link:docs/UPGRADING.adoc[docs/UPGRADING.adoc]. The first start of a fresh install asks you to pair it with your
 account in the browser; compare the codes.
 
+. *Start at sign-in* (optional, Windows agent only). Put a shortcut in the start-up folder to
+  `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File <kit>\windows\Watch-DesktopCommander.ps1`.
+  It starts one locked version, 0.3.9, and starts it again if it stops. Close its window to turn it off.
+  Until the sandbox takes over, this agent still has the reach of your Windows account.
+
 . *Build the sandbox*:
 +
 [source,powershell]
